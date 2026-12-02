@@ -1,0 +1,13 @@
+diff --git a/habitat_sim/utils/common.py b/habitat_sim/utils/common.py
+index aaa06cb..9bb4af3 100644
+--- a/habitat_sim/utils/common.py
++++ b/habitat_sim/utils/common.py
+@@ -81,7 +81,7 @@ def quat_from_angle_axis(theta: float, axis: np.ndarray) -> np.quaternion:
+     :param axis: The axis to rotate about
+     :return: The quaternion
+     """
+-    axis = axis.astype(np.float)
++    axis = axis.astype(float)
+     axis /= np.linalg.norm(axis)
+     return quaternion.from_rotation_vector(theta * axis)
+ 

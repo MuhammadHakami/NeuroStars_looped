@@ -1,0 +1,7 @@
+# repro/score_val.py $W/repro/valL_scratch/parts $W/repro/valL_submitted/parts   (2026-12-02, stride 4 of val_unseen; judging only)
+$W/repro/valL_scratch/parts: n=460 score=51.38 SR=0.552 rawSR=0.578 NE=3.80 CR=0.088 TCR=0.17 mean_actions=183
+$W/repro/valL_submitted/parts: n=460 score=50.13 SR=0.546 rawSR=0.567 NE=4.13 CR=0.105 TCR=0.22 mean_actions=185
+on the 460 shared episodes:
+  $W/repro/valL_scratch/parts: n=460 score=51.38 SR=0.552 rawSR=0.578 NE=3.80 CR=0.088 TCR=0.17 mean_actions=183
+  $W/repro/valL_submitted/parts: n=460 score=50.13 SR=0.546 rawSR=0.567 NE=4.13 CR=0.105 TCR=0.22 mean_actions=185
+score difference (first - second): +1.25, paired 95% interval -1.91 .. +4.55

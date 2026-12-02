@@ -1,0 +1,12 @@
+Loading weights:   0%|          | 0/434 [00:00<?, ?it/s]Loading weights: 100%|██████████| 434/434 [00:00<00:00, 12302.34it/s]
+10298 training pairs, 240 held out, 858 steps, held-out loss before 2.992
+`use_cache=True` is incompatible with gradient checkpointing. Setting `use_cache=False`.
+step 100/858 loss 1.155 held-out 0.855 (217 s)
+step 200/858 loss 0.685 held-out 0.813 (436 s)
+step 300/858 loss 0.808 held-out 0.787 (725 s)
+step 400/858 loss 0.708 held-out 0.766 (1190 s)
+step 500/858 loss 0.739 held-out 0.759 (1408 s)
+step 600/858 loss 0.613 held-out 0.748 (1622 s)
+step 700/858 loss 0.929 held-out 0.744 (1837 s)
+step 800/858 loss 0.980 held-out 0.741 (2055 s)
+step 858/858 loss 0.751 held-out 0.741 (2186 s)

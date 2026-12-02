@@ -1,407 +1,450 @@
-<h1 align="center">🤖 RoboWorld 2026 Track 2: HA-VLN<br>Human-Aware Vision-and-Language Navigation</h1>
-
-<div align="center" markdown="1">
-
-**Official participant toolkit for [RoboWorld 2026](https://roboworld2026.github.io/) Track 2**
-
-*Built on [HA-VLN 2.0](https://uwmilab.github.io/HA-VLN-webpage/) and affiliated with the [RoboPAD Workshop at NeurIPS 2026](https://robotpad2026.github.io/)*
-
-[![RoboWorld](https://img.shields.io/badge/RoboWorld-2026-blue)](https://roboworld2026.github.io/)
-[![Track 2](https://img.shields.io/badge/Track_2-HA--VLN-green)](https://roboworld2026.github.io/track2)
-[![CodaBench](https://img.shields.io/badge/CodaBench-Submit-purple)](https://www.codabench.org/competitions/18135/)
-[![RoboPAD](https://img.shields.io/badge/Affiliated_with-RoboPAD_2026-red)](https://robotpad2026.github.io/)
-[![Paper](https://img.shields.io/badge/arXiv-2503.14229-b31b1b)](https://arxiv.org/abs/2503.14229)
+<h1 align="center">NeuroStars · Read short, look around, step only where the floor is known</h1>
 
 <p align="center">
-  <img src="assets/media/track2-havln-poster.png" alt="RoboWorld 2026 Track 2: HA-VLN Poster" width="460" />
+<b>Our solution to <a href="https://roboworld2026.github.io/track2">RoboWorld 2026 Track 2: Human-Aware Vision-and-Language Navigation (HA-VLN 2.0)</a></b><br>
+One forward RGB-D camera · a frozen pretrained navigator · one small LoRA · a hand-built looped transformer that emits every action
 </p>
-
-**🏆 Awards: Official Certificates for Top 5 Teams & NeurIPS 2026 RoboPAD Workshop Oral Presentations**
-
-</div>
-
-## 🌍 Challenge Overview
-
-HA-VLN evaluates embodied agents on **human-aware vision-and-language navigation**
-in continuous 3D environments populated by dynamic people. Unlike static VLN
-benchmarks, [HA-VLN 2.0](https://arxiv.org/abs/2503.14229) requires agents to
-ground human-referenced route instructions, adapt to moving bystanders, and
-reach the goal without human collisions. Official scoring replays submitted
-action sequences in the released HA-VLN 2.0 Habitat 0.1.7 runtime, and any
-policy, planner, world model, or VLA method that outputs valid actions is welcome.
 
 <p align="center">
-  <img src="assets/media/teaser.webp" alt="HA-VLN task overview" width="90%" />
+<img src="https://img.shields.io/badge/final%20entry-CodaBench%201072524-6a4ce2" alt="final entry">
+<img src="https://img.shields.io/badge/Phase%202%20score-48.51-257de0" alt="score 48.51">
+<img src="https://img.shields.io/badge/trained%20weights-one%20LoRA%20(29%20MB)-00b894" alt="one LoRA">
+<img src="https://img.shields.io/badge/hand--set%20weights-667%2C506-f2a600" alt="hand-set weights">
+<img src="https://img.shields.io/badge/reproduced%20from%20scratch-51.38%20vs%2050.13-008a17" alt="reproduced">
 </p>
 
-### 🎯 Task Definition
+<p align="center">
+<img src="docs/figures/episode_1149_story.png" alt="Episode 1149: the agent's own top-down point memory with its path, and six camera frames along the way" width="100%">
+</p>
 
-| Component | Description |
-|:--|:--|
-| Input | Episode ID, initial pose, navigation instruction, ongoing agent pose (position and heading from simulator state, GPS+compass), and sequential egocentric RGB-D observations. Direct access to ground-truth human trajectories (`human_motion.json`) is strictly prohibited during inference. |
-| Sensor Setup | One forward-facing RGB-D camera. Adding additional cameras is not permitted; panoramic views must be acquired by rotating in place (rotation actions count toward the action budget). |
-| Output | One sequence made from six discrete VLN-CE actions. |
-| Actions | `STOP`, `MOVE_FORWARD`, `TURN_LEFT`, `TURN_RIGHT`, `LOOK_UP`, `LOOK_DOWN`. |
-| Budget | 1–500 actions; all six actions count toward the limit. |
-| Evaluation | Trusted simulator replay measuring navigation and human-aware safety. |
+<p align="center"><sub>
+A real run (val_unseen episode 1149, judging data). The 117-word instruction tells of someone napping on the
+couch, friends watching a game, a homeowner searching drawers and a cook; our rewriter reduces it to
+<i>"Walk around the sofa and stop at the island table."</i> The map is the agent's own coloured point memory,
+rebuilt from its camera frames (<a href="docs/figures/render_episode.py">render_episode.py</a>).
+</sub></p>
 
-## 📅 Competition Details
+| Final Phase 2 entry | Score | SR | NE | CR | TCR |
+|---|---|---|---|---|---|
+| **CodaBench submission 1072524** (2026-11-28 09:59 UTC), team **NeuroStars** | **48.51** | 0.528 | 4.23 m | 0.115 | 0.238 |
 
-- **Event:** [RoboWorld Challenge 2026, Track 2](https://roboworld2026.github.io/track2).
-- **Affiliated workshop:** [RoboPAD Workshop at NeurIPS 2026](https://robotpad2026.github.io/).
-- **Registration:** register through the [Google Form](https://roboworld2026.github.io/#registration) (registration opens Oct 08, 2026) to be eligible for the leaderboard, certificates, and awards.
-- **Submission platform:** [CodaBench — HA-VLN](https://www.codabench.org/competitions/18135/).
-- **Submission limits:** five per day and 100 per phase; the best score is retained.
+---
 
-### 🗓️ Timeline
+## The idea in one picture
 
-| Event | Date |
-|:--|:--|
-| Registration opens | October 08, 2026 (via [Google Form](https://roboworld2026.github.io/#registration)) |
-| Data, baselines & servers online (Phase 1 opens) | October 15, 2026 |
-| Phase 2 opens | October 30, 2026 |
-| Phase 1 development deadline (extended) | November 23, 2026 (Monday) |
-| Final submission deadline (Phase 2 closes) | November 30, 2026 |
-| Award decision announcement | December 12, 2026 |
+```mermaid
+flowchart LR
+    I["HA-R2R instruction<br/>median 110 words"] --> RW["Rewriter<br/>Qwen2.5-3B-Instruct + our LoRA"]
+    RW --> T["short route text<br/>median 25 words"]
+    C["single forward RGB-D<br/>+ agent pose"] --> PM["coloured point memory"]
+    C --> HM["height-layered map<br/>5 cm cells"]
+    PM --> P["360° panorama<br/>18 turns, re-rendered"]
+    T --> N["PanoVLN, frozen<br/>plan of ≤ 12 actions"]
+    P --> N
+    N --> L["LoopedWSP policy<br/>hand-set looped transformer<br/>33×33 grid · 32 loops"]
+    HM --> L
+    L --> A["every action<br/>FORWARD · TURN · LOOK · STOP"]
+```
 
-*Follow the [competition page](https://www.codabench.org/competitions/18135/) and [track website](https://roboworld2026.github.io/track2) for any updates.*
+Only the rewriter's LoRA is trained (on HA-R2R **train** only). PanoVLN and Qwen are public checkpoints used
+unchanged. The LoopedWSP policy is *constructed*, not trained: `python -m lwsp.build_weights` writes its
+667,506 weights analytically and reproduces the shipped file bit for bit.
 
-### 🗂️ Phases
+## The story in four moves
 
-| Phase | Duration | Submission | Leaderboard role |
-|:--|:--|:--|:--|
-| Phase 1: Validation | Oct 15 – Nov 23, 2026 | Released `val_seen` and `val_unseen` action sequences | Development & validation testing. Reports both splits; ranks by full-precision `val_unseen` Score. Does not determine awards. |
-| Phase 2: Final Evaluation | Oct 30 – Nov 30, 2026 | Action sequences for held-out test split (3,408 episodes) | Official final test evaluation. Determines final ranking and awards. |
+### 1 · Read: say it shorter
 
-*Updated on Oct 30, 2026: Phase 1 is extended to Monday, November 23, 2026 solely for development and validation testing, and does not determine awards. All teams are eligible to participate in Phase 2 regardless of Phase 1 participation. [Download Phase 2 Test Dataset](https://drive.google.com/drive/folders/1HcSg3qCxriEjsgDLlPWBEz9TbgD5RA7W?usp=drive_link).*
+HA-R2R instructions are long, human-aware paraphrases of short R2R route instructions. We measured what the
+padding does to a strong pretrained navigator. With identical images, PanoVLN reached the goal area just as
+often, but **stopped there far less often: 33 % with the HA-R2R text vs 53 % with the original R2R text** (15 paired
+episodes). The extra sentences about people are a story; what the navigator needs is the route.
 
-Both phases use the same six-action JSON contract and Score. Phase 1 and Phase
-2 results are not combined.
+So we taught a small model to recover the route. A LoRA on Qwen2.5-3B-Instruct is trained on
+**10,819 pairs from the train split only**: an HA-R2R train text paired with the R2R-CE train text that it
+was written from (same episode, same trajectory, start within 0.3 m).
 
-### 🏆 Awards & Recognition
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/instructions-dark.png">
+  <img src="docs/figures/instructions-light.png" alt="Word counts of the 3,408 test instructions: median 110 words as given, median 25 after rewriting" width="80%">
+</picture>
+</p>
 
-| Recognition | Description |
-|:--|:--|
-| 📜 **Certificates of Recognition** | Official certificates awarded to the **Top 5 teams** in Track 2 |
-| 💡 **Best Innovative Solution** | Certificate recognizing outstanding creativity and technical innovation |
-| 🎤 **Oral Presentations** | Selected top-performing teams will be invited to give oral presentations at the **RoboPAD Workshop @ NeurIPS 2026** |
+| | Episode 1149 (val_unseen) |
+|---|---|
+| **given (117 words)** | *Starting in the lounge, you will notice someone resting on the couch, taking a nap. Carefully navigate around the sofa, ensuring not to disturb the person sleeping. As you continue, you will pass by a group of friends who are focused on watching a sports game … Conclude your path by stopping at the island table, ensuring you are positioned without obstructing the ongoing activities.* |
+| **rewritten (10 words)** | *Walk around the sofa and stop at the island table.* |
 
-## 🚀 Getting Started
+People are not dropped from the task. They are handled where they matter: in the geometry of move 4.
 
-This walkthrough runs the released CMA checkpoint, records the actions actually
-executed, and produces a validated submission ZIP. You may instead use any agent
-that follows the [submission contract](#-submission-format).
+### 2 · Look: turn one camera into a panorama
 
-### 1. Download data and the CMA checkpoint
+The navigator was trained on panoramas; the challenge gives one 90° forward camera. The agent turns in place
+18 × 15°, keeps every RGB-D frame as coloured 3-D points, and re-renders a 360° panorama from that memory at
+every later position. It turns again only when more than 8 % of the panorama band is unseen and it is at least
+0.75 m from the last full turn.
 
-Use Python 3 and `curl` on a Linux/WSL filesystem to download from
-[Hugging Face](https://huggingface.co/datasets/fly1113/HA-VLN).
-The helper pins resource revisions, verifies SHA-256 checksums, resumes interrupted
-downloads, and extracts HAPS 2.0 into the required layout:
+<p align="center"><img src="docs/figures/episode_1149_panorama.png" alt="The 18 scan frames and the panorama PanoVLN reads at the first decision of episode 1149, with its plan: turn 150 degrees left, then walk" width="100%"></p>
+
+### 3 · Decide: ask a navigator that already knows houses
+
+[PanoVLN](https://huggingface.co/wangzhen-w/PanoVLN), frozen, reads the short instruction, the current
+panorama and up to 10 earlier ones, and proposes a plan of up to 12 actions with their −log p. We execute the
+prefix whose cumulative −log p stays within 1.2 and ask again after 4–8 actions. A STOP predicted within the
+next 10 actions is executed. Under near-ideal conditions PanoVLN succeeded on 62 % of 40 development episodes,
+against 35 % for our earlier StreamVLN + planner agent on the same scans, so we built around it.
+
+### 4 · Step: walk only where the floor is known
+
+Every action, including the turns of a scan, is emitted by one looped transformer block with hand-set weights
+([LoopedWSP](https://github.com/mbzuai-oryx/LoopedWSP)-style), run 32 times on a 33 × 33 grid of 10 cm cells
+around the agent. Its weights implement a wavefront path search, parent pointers, corridor probes and an action
+read-out. Its map comes from a height-layered occupancy grid (5 cm cells, one bit per 5 cm of height), so a
+climbable step differs from a wall and a lintel from the floor under it.
+
+- **A planned step is taken only when the map shows ≥ 0.20 m side clearance** (agent radius 0.10 m plus a cell).
+- **Blocked? Detour.** The policy routes to the plan's remaining waypoints (up to 40 steps); after 3 refused
+  plans it may squeeze through a gap of ≥ 0.12 m.
+- **Unseen floor is inspected first.** The level camera cannot see the floor within about 1.25 m, so before
+  entering unseen cells the agent looks down and up again (10,314 LOOK_DOWN/LOOK_UP pairs in the submission).
+- **People are geometry.** No person detector and no human annotations at inference. A person blocks cells
+  like furniture does; cells that are later *seen through* are erased, so someone who walked away stops
+  blocking the route.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/step_safety-dark.png">
+  <img src="docs/figures/step_safety-light.png" alt="Share of forward steps that collided, by step kind: planned steps 0.04 percent, detours 1.7 percent, squeezes 7.7 percent" width="80%">
+</picture>
+</p>
+
+| Forward step kind (920 val_unseen runs, judging only) | Steps | Touched a wall or a person |
+|---|---|---|
+| planned step, clear on our map | 35,568 | 15 (0.04 %) |
+| planned step, tight (0.14–0.20 m) | 241 | 3 (1.2 %) |
+| detour step (LoopedWSP route) | 8,018 | 133 (1.7 %) |
+| nudge toward the wanted heading | 2,405 | 24 (1.0 %) |
+| squeeze through a gap (last resort) | 143 | 11 (7.7 %) |
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/action_budget-dark.png">
+  <img src="docs/figures/action_budget-light.png" alt="Average episode of 184 actions: 28 percent scanning, 18 percent turning to the plan, 24 percent planned steps, 18 percent detours, 8 percent nudges, 3 percent squeezes" width="80%">
+</picture>
+</p>
+
+## What the numbers say
+
+On every 4th val_unseen episode (460 episodes, judging only) the submitted weights succeed in 54.6 %.
+Safety is rarely what fails: 2.2 % reached the goal area but bumped on the way. Most lost episodes are route
+following, usually a wrong turn early on.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/outcomes-dark.png">
+  <img src="docs/figures/outcomes-light.png" alt="Outcomes of 460 val_unseen episodes: 54.6 percent success, 27.2 percent stopped more than 5 m away, 13.7 percent 3 to 5 m away, 2.2 percent bumped, 2.4 percent at the action limit" width="80%">
+</picture>
+</p>
+
+| Outcome (460 val_unseen episodes, submitted weights) | Episodes | Share |
+|---|---|---|
+| success (official rule: within 3 m, no collision beyond the per-episode allowance) | 251 | 54.6 % |
+| stopped more than 5 m from the goal | 125 | 27.2 % |
+| stopped 3–5 m from the goal | 63 | 13.7 % |
+| reached the goal area, but bumped on the way | 10 | 2.2 % |
+| still searching at the 500-action limit | 11 | 2.4 % |
+
+An earlier diagnosis on 139 val_unseen episodes found the same picture: 13 % started in the wrong direction
+and 13 % left the route within its first 60 %. The navigator's first turn was right in 84 % of train starts
+but 76 % of val_unseen starts: the gap is new instructions and paths, which no head on the frozen navigator's
+state fixed (below).
+
+### How we got here
+
+| Date (2026) | Step | Evidence |
+|---|---|---|
+| Nov 24 | Native aarch64 runtime: Habitat-Sim 0.1.7 built for Python 3.13 / CUDA 13 | the challenge image is amd64-only |
+| Nov 25 | StreamVLN + LoopedWSP planner | 45.9 on a tuned 43-episode fold, but 32.9 on 187 untuned episodes |
+| Nov 25 | Switch to frozen PanoVLN with re-rendered panoramas | 62 % vs 35 % success on the same 4 scans |
+| Nov 25 | Rewriter LoRA (train pairs only) | stops at the goal 53 % vs 33 % with identical images |
+| Nov 25 | Height-layered map replaces the coarse planner map | old map marked 19–24 % of free steps as blocked |
+| Nov 26–28 | Full test run, 12 workers, about 30 h | **entry 1072524: 48.51** |
+
+### Tried, measured, dropped
+
+Each idea was judged on val_unseen, never fitted to it.
+
+| Idea | Result |
+|---|---|
+| Show real photographs instead of re-rendered points | 50.4 → 46.4 on the same 52 episodes |
+| 4 remembered panoramas instead of 10 | SR 0.61 → 0.52 (31 episodes) |
+| Wider clearance (0.20 m) for detours and squeezes | collided episodes 0.11 → 0.04, but reach 0.68 → 0.46 |
+| System-1 temporal stop head with CMM-style memory (`lwsp/decision_head.py`) | no gain; the best possible cut lifts success only 0.50 → 0.56 |
+| Heads on the navigator's hidden states for the first turn | the wrong direction is already in the backbone: right in 9 % of the navigator's wrong starts |
+| Low-rank corrections of the navigator (train-house fault catalogue) | no transfer to unseen houses (SR 0.71 → 0.57 on 7 episodes) |
+| Rotation voting at the first decision | +5 of 193 starts, under 1 point |
+| View head on layer-18 image tokens (Nov 29–30, after the final entry) | 55.9 vs 49.0 on 45 episodes; **not part of entry 1072524** |
+
+---
+
+## Reproduce it
+
+These are the commands we ran on 2026-12-02, in this order. All pretrained weights and data come from the
+public sources we used, pinned by revision and checked by sha256; nothing large is re-uploaded.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/reproduction-dark.png">
+  <img src="docs/figures/reproduction-light.png" alt="Left: from-scratch weights score 51.38 and submitted weights 50.13 on the same 460 val_unseen episodes. Right: two seeded training runs give identical held-out loss curves" width="85%">
+</picture>
+</p>
+
+### 0 · Setup
+
+`repro/config.sh` holds every setting; each one can be overridden from the environment.
 
 ```bash
-DATA_ROOT=/absolute/path/to/havln2-data
-bash scripts/download_data.sh --destination "$DATA_ROOT" --target all
+git clone <this repository> track2 && cd track2
+export W=$HOME/Documents/challenge/havln-work     # work folder; challenge data under $W/data (layout below)
+export ENV_SETUP=$PWD/repro/env/env.sh           # our native runtime paths (see Environment)
 ```
 
-Use a Linux/WSL filesystem for HAPS 2.0 asset extraction. Place your licensed
-Matterport3D scenes under `$DATA_ROOT/scene_datasets/mp3d/<scan>/<scan>.glb`.
+`$W/data` follows the challenge layout: `HA-R2R/{train,val_unseen,test}`, `HA-R2R-tools`, `HAPS2_0`,
+`Multi-Human-Annotations` and `scene_datasets/mp3d` (not redistributed here).
 
-### 2. Start a development container and install CMA dependencies
-
-From this toolkit's root directory, create a named container with persistent
-data and output mounts:
+### 1 · Build the LoopedWSP policy from scratch (seconds, no data)
 
 ```bash
-IMAGE=ghcr.io/jostarxiong/havln-challenge-2026@sha256:e1a0544f66beaf5218cc9df63da51b4a1a22a6bf0471ca0c2f75e81ee02a6556
-WORK_ROOT=/absolute/path/to/havln-workspace
-mkdir -p "$DATA_ROOT" "$WORK_ROOT"
-docker pull "$IMAGE"
-docker run --name havln-cma --gpus all -it --shm-size 16g \
-  --mount type=bind,source="$DATA_ROOT",target=/data/havln2 \
-  --mount type=bind,source="$WORK_ROOT",target=/workspace \
-  --mount type=bind,source="$(pwd)",target=/toolkit,readonly \
-  "$IMAGE" bash
+repro/build_policy.sh
 ```
 
-Inside the container:
+Writes `$W/repro/trained/network` and checks that it is bit-identical to the shipped `lwsp/network`.
+
+### 2 · Collect the pretrained weights and the training data
 
 ```bash
-bash /toolkit/scripts/setup_cma.sh
-havln-check-data
+repro/collect_data.sh
 ```
 
-The setup script retrieves pinned public policy sources and installs the inference
-dependencies while retaining the image's Habitat core. Re-enter with
-`docker start -ai havln-cma` after exiting.
+Downloads the pinned PanoVLN and Qwen2.5-3B-Instruct checkpoints, HA-R2R train and R2R-CE train, the PanoVLN
+and HA-VLN source, and builds `$W/repro/pairs_train.json`. Expected: the line ends in `pairs 10819`, and
+the file's sha256 is checked against `a7c1a080…d4d369c4`, the exact file that trained the submitted adapter.
+About 2 min.
 
-### 3. Run CMA and export the executed actions (Optional)
-
-You do not need to use the CMA baseline for your competition submission; any model or planning approach that outputs valid action sequences is welcome. We provide this reference baseline walkthrough to illustrate how to export and verify a valid submission archive.
-
-To run CMA inference and export action predictions for the validation splits:
+### 3 · Train the rewriter (about 35 min, 30 GB GPU memory)
 
 ```bash
-python /toolkit/scripts/export_cma_submission.py \
-  --output-dir /workspace/cma-submission
+repro/train.sh $W/repro/trained
+repro/train.sh $W/repro/trained2      # optional: a second run, to check determinism
+cmp $W/repro/trained/rewriter/adapter_model.safetensors $W/repro/trained2/rewriter/adapter_model.safetensors \
+  && echo identical
 ```
 
-For multiple GPUs, append `--gpu-ids 0 1` (container-visible GPU indices). The exporter retains completed scan shards, so the same command can resume an interrupted run. Local multi-GPU subprocess logs and export metadata are saved alongside the results.
+Expected log line: `step 858/858 loss 0.756 held-out 0.740`. Our two runs gave byte-identical adapters
+(sha256 `1343433d…2180`).
 
-Completing all **778 `val_seen` and 1,839 `val_unseen` episodes** automatically packages `val_seen.json`, `val_unseen.json`, and `submission.zip`.
+### 4 · Score check on val_unseen (judging only)
 
-### 4. Validate and submit
-
-Inside the container, verify your submission package:
+We ran the two evaluations side by side on one navigator server, 5 workers each; both finished in about 6 h.
+Run one after the other, each starts its own server.
 
 ```bash
-havln-validate /workspace/cma-submission/submission.zip
+repro/eval_val.sh "" $W/repro/valL_submitted 5 "" 4
+repro/eval_val.sh $W/repro/trained/rewriter $W/repro/valL_scratch 5 $W/repro/trained/network 4
+(source repro/config.sh; $PY repro/score_val.py $W/repro/valL_scratch/parts $W/repro/valL_submitted/parts)
 ```
 
-Once validated, upload `$WORK_ROOT/cma-submission/submission.zip` on your host to [CodaBench](https://www.codabench.org/competitions/18135/).
+Arguments: adapter (empty = the shipped `weights/rewriter`), output folder, workers, policy folder (empty =
+`lwsp/network`), and stride (every 4th episode = 460). Our result (`repro/logs/paired_val_2026-12-02.log`):
 
-## 📊 Dataset
+| Weights, same 460 val_unseen episodes, same day | Score | SR | NE | CR | TCR |
+|---|---|---|---|---|---|
+| trained from scratch with steps 1–3 | **51.38** | 0.552 | 3.80 | 0.088 | 0.17 |
+| submitted (entry 1072524) | **50.13** | 0.546 | 4.13 | 0.105 | 0.22 |
+| difference (paired bootstrap, 95 %) | +1.25 (−1.91 … +4.55) | | | | |
 
-The challenge is built on released HA-VLN 2.0 resources: HA-R2R navigation episodes,
-HAPS 2.0 dynamic human assets, and licensed Matterport3D scenes. Challenge datasets
-are mounted externally into the container.
+The two cannot be told apart: run-to-run noise of the same agent is a few points on samples this size.
 
-| HA-R2R split | Episodes |
-|:--|--:|
-| Train | 10,819 |
-| Validation Seen (`val_seen`) | 778 |
-| Validation Unseen (`val_unseen`) | 1,839 |
-| Test | 3,408 |
-| **Total** | **16,844** |
-
-- **HA-R2R**: 16,844 instructions across 90 scenes with multi-human interaction annotations.
-- **HAPS 2.0**: 486 dynamic 3D human motion sequences across 172 activities.
-- **Matterport3D**: Licensed indoor scene assets. Obtain access via the [Matterport3D project](https://niessner.github.io/Matterport/) and place extracted meshes under `$DATA_ROOT/scene_datasets/mp3d/<scan>/<scan>.glb` (see [FAQ Q7](#-frequently-asked-questions)).
-- **Phase 2 Test Dataset**: [Official test instructions and human annotations (Google Drive)](https://drive.google.com/drive/folders/1HcSg3qCxriEjsgDLlPWBEz9TbgD5RA7W?usp=drive_link) for running model inference and evaluation in Phase 2.
-
-## 🧠 Baseline Model
-
-We provide **HA-VLN-CMA** as the reference baseline for Track 2. For model architecture and training details, refer to the official [HA-VLN repository](https://github.com/UWMILab/HA-VLN). Participants are free to use any model, planner, or VLA approach that outputs valid discrete action sequences.
-
-Evaluating the released CMA validation checkpoint produces reference results:
-
-| Split | SR ↑ | NE ↓ | CR ↓ | TCR ↓ | Score ↑ |
-|:--|--:|--:|--:|--:|--:|
-| `val_seen` | 0.180 | 6.223 | 0.623 | 13.726 | 16.509450 |
-| `val_unseen` | 0.129 | 6.387 | 0.684 | 17.536 | 12.945387 |
-
-*Note: Component metrics are rounded for display. All official rankings and leaderboard scores are determined by CodaBench replay evaluation.*
-
-## 📏 Evaluation
-
-| Metric | Direction | Meaning |
-|:--|:--|:--|
-| SR (Success Rate) | Higher | Collision-free success rate over all episodes. |
-| NE (Navigation Error) | Lower | Mean final navigation error in metres. |
-| CR (Collision Rate) | Lower | Collision-episode rate over human-influenced episodes. |
-| TCR (Total Collision Rate) | Lower | Mean adjusted human-collision count over all episodes. |
-
-### 🏁 Composite Score
-
-The composite Score combines navigation and social compliance metrics (higher is better):
-
-$$
-\begin{aligned}
-\mathrm{Navigation} &= 0.80 \times \mathrm{SR} + 0.20 \times \frac{3}{3 + \mathrm{NE}}, \\
-\mathrm{Social} &= 0.75 \times (1 - \mathrm{CR}) + 0.25 \times \frac{1}{1 + \mathrm{TCR}}, \\
-\mathrm{Score} &= 100 \times \mathrm{Navigation} \times (0.70 + 0.30 \times \mathrm{Social}).
-\end{aligned}
-$$
-
-Higher Score ranks first. Exact ties use higher SR, lower NE, lower CR, lower
-TCR, then earlier submission time. Calculation and comparison retain full
-precision.
-
-## 📥 Submission Format
-
-Both phases use the same six-action JSON contract and Score.
-
-### Phase 2: Final Evaluation Submission (Active)
-
-Phase 2 requires a single root-level prediction JSON with `split: "test"` covering all 3,408 test episodes:
-
-```text
-submission.zip
-└── test.json          # 3,408 test episodes
-```
-
-Package Phase 2 predictions:
+### 5 · Test inference (about 30 h with 12 workers)
 
 ```bash
-zip -j submission.zip test.json
+repro/infer_test.sh $W/repro/test $W/repro/trained/rewriter $W/repro/trained/network   # from-scratch weights
+repro/infer_test.sh                                                                    # exact submitted weights
 ```
 
-Each prediction file follows this schema:
+Each call rewrites the 3,408 test instructions, starts the navigator server, runs 12 resumable workers and
+writes `submission.zip` after the official validator passes (it does not upload). With the shipped adapter the
+rewrites equal `weights/rewrites_test.json`, the texts of the submission (3,408 / 3,408, greedy decoding).
 
-```json
-{
-  "format_version": 1,
-  "split": "test",
-  "episodes": [
-    {
-      "episode_id": "1",
-      "actions": ["MOVE_FORWARD", "TURN_LEFT", "LOOK_UP", "LOOK_DOWN", "STOP"]
-    }
-  ]
-}
+The submitted file itself was produced by the same agent command, launched as 12 parts on 2026-11-26:
+
+```bash
+python scripts/run_lwsp.py --split test --output-dir $W/out-test/$part --episode-part $part/12 \
+    --grounding panovln --instructions $W/rewrites_test.json --explain        # part = 0 … 11
+python scripts/make_submission.py $W/out-test $W                              # merge + validate + zip
 ```
+
+`run_agent.sh` adds `--no-view-head`: the view head was added on 2026-11-29, after the final entry, and is
+loaded by default when its weight file exists; that file (`lwsp/network/view_head.npz`) is not in this
+repository, so the agent here is the submitted one either way. Merging the saved parts reproduces the submitted `test.json`
+exactly (sha256 `b670d1a5…a3f`, 3,408 / 3,408 episodes).
+
+### What is checked, and what is not bit-exact
+
+| Check (2026-12-02, [`repro/logs/CHECKS.md`](repro/logs/CHECKS.md)) | Result |
+|---|---|
+| training pairs rebuilt from public data | byte-identical (sha256 `a7c1a080…`) |
+| LoopedWSP policy rebuilt by `lwsp.build_weights` | bit-identical to `lwsp/network` |
+| pinned PanoVLN / Qwen downloads | every weight file matches its sha256 |
+| seeded rewriter training, run twice | byte-identical adapters |
+| test rewrites from the shipped adapter | 3,408 / 3,408 identical to `weights/rewrites_test.json` |
+| merge of the saved test parts | equals the submitted `test.json` |
+| unit tests of `lwsp/` (`pytest tests/test_lwsp_*.py`) | 30 passed |
+
+- **The submitted adapter is not bit-reproducible.** It was trained when only the data order was seeded, so its
+  LoRA initialisation and dropout were random. `train.sh` now seeds everything (`--seed 7`, deterministic
+  kernels); a retrain gives paraphrase-level differences in the rewrites and the same score (table above).
+- **Agent rollouts are not bit-reproducible.** PanoVLN runs in bf16 and the server batches requests from all
+  workers, so numerics depend on which requests share a batch. Two runs of the same agent differed by about 4
+  points on 53–115 val episodes; expect a test rerun within about ±2 points of 48.51.
+- **One mid-run code change.** On 2026-11-27 19:07 UTC, during the test run, a squeeze step that is no longer
+  clear became a left turn instead of a step (`lwsp/pano_agent.py`, "too tight to step"). Scans covering 1,309
+  of the 3,408 episodes had finished before it. The shipped code includes it. Every other later edit adds a
+  diagnostic or an option that is off by default.
+
+## Competition rules
+
+- **Training data:** HA-R2R **train** and R2R-CE **train** only. Nothing was trained or fitted on HA-R2R
+  val_seen, val_unseen or test; val_unseen was used to judge alternatives only.
+- **Inputs at inference:** the instruction, the agent pose and the single forward RGB-D camera of the challenge
+  configuration. The task sensors are set to `INSTRUCTION_SENSOR` only (`scripts/run_lwsp.py`).
+  `human_motion.json` goes to the simulator, which needs it to render people; the agent never reads it, never
+  reads ground-truth human positions, goals or reference paths, and adds no camera.
+- **External models:** public checkpoints only (table below); no commercial API.
+
+## Details
 
 <details>
-<summary><b>Phase 1 (Validation) Submission Format (Click to expand)</b></summary>
+<summary><b>Data and splits</b></summary>
 
-Phase 1 requires one valid prediction JSON for each validation split:
+| Data | Used for |
+|---|---|
+| HA-R2R **train** (challenge release) | rewriter training inputs (long texts) |
+| R2R-CE **train**, `Datawhale/VLNCE_data` @ `658bee8`, `datasets/R2R_VLNCE_v1-2_preprocessed/train/train.json.gz` | rewriter training targets |
+| HA-R2R **val_unseen** | judging only (development comparisons and the score check), never training or fitting |
+| HA-R2R **test** | inference only |
 
-```text
-submission.zip
-├── val_seen.json      # 778 episodes
-└── val_unseen.json    # 1,839 episodes
-```
-
-Package Phase 1 predictions:
-
-```bash
-zip -j submission.zip val_seen.json val_unseen.json
-```
-
-Each validation file sets `"split": "val_seen"` or `"split": "val_unseen"`.
-
-*Note: Phase 1 is extended to November 23, 2026 (Monday) solely for development and validation testing, and does not determine challenge awards. All teams are eligible to participate in Phase 2 regardless of Phase 1 participation.*
-
+Pairing (`scripts/collect_rewriter_pairs.py`): same episode id, same trajectory id, start within 0.3 m;
+10,819 pairs. 5 % of the start texts are held out to monitor training. val_seen is not used.
 </details>
 
-Include every official episode ID exactly once. `STOP`, if present, occurs once
-at the end; sequences shorter than 500 actions require it, while sequences of
-exactly 500 actions may omit it if terminated by the step limit. The examples in
-[`examples/submission`](examples/submission) demonstrate schema only and do not
-have complete manifest coverage.
+<details>
+<summary><b>Pretrained models and external data</b></summary>
 
-The validator identifies predictions by each JSON object's `split` value, so
-you may rename the files and include harmless extra root files. It rejects
-missing or duplicate required splits, invalid prediction content, unsafe ZIP
-members, and nested paths.
+| Model / data | Version | Link | Role |
+|---|---|---|---|
+| PanoVLN checkpoint | HF rev `b750c4b797b49e0adb38a0af4cf687410de50688` (`model.safetensors` sha256 `995b7c82…`) | https://huggingface.co/wangzhen-w/PanoVLN | frozen navigator (bf16, 12 GB) |
+| PanoVLN source | git `6b974ca638999231dc3bf480509a6cc35ed0cf09` | https://github.com/wangzhen-w/PanoVLN | model classes and prompts used by `scripts/panovln_model.py` |
+| Qwen2.5-3B-Instruct | HF rev `aa8e72537993ba99e69dfaafa59ed015b17504d1` | https://huggingface.co/Qwen/Qwen2.5-3B-Instruct | frozen base of the rewriter |
+| R2R-CE train episodes | HF dataset rev `658bee81c49c97c669716e06aa95f3609cc9c10d` | https://huggingface.co/datasets/Datawhale/VLNCE_data | rewriter targets (train split only) |
+| HA-R2R train | HF dataset `fly1113/HA-VLN` rev `c5f1cec167964bda3ba343acc3a18e7aef8540dd` (sha256 `568f966e…`) | https://huggingface.co/datasets/fly1113/HA-VLN | rewriter inputs (train split only) |
+| HA-VLN source | git `f46f93642d7ab96cc49611f8cfea09cecf2fa7f9` | https://github.com/UWMILab/HA-VLN | VLN-CE modules the runner imports |
+| HA-VLN 2.0 runtime | `ghcr.io/jostarxiong/havln-challenge-2026@sha256:e1a0544f…` (Habitat-Sim/Lab 0.1.7) | challenge | simulator only |
 
-## ❓ Frequently Asked Questions
+PanoVLN was pretrained by its authors on public VLN data (R2R, RxR and others); we use it unchanged.
+</details>
 
-**Q1. Must I use CMA or a particular architecture?**
+<details>
+<summary><b>Hyperparameters</b></summary>
 
-No. Any method is eligible if it exports legal official action sequences.
+- **Rewriter:** LoRA r 16, α 32, dropout 0.05 on the q/k/v/o projections of Qwen2.5-3B-Instruct (bf16,
+  gradient checkpointing). AdamW, lr 1e-4, one-cycle schedule with 5 % warm-up, weight decay 0, gradient clip
+  1.0, batch 12, 1 epoch (858 steps), seed 7. Prompt: "Rewrite this walking instruction as one short route
+  instruction. Keep only the route." Inference: greedy, ≤ 120 new tokens, batch 24; a rewrite under 3 words
+  falls back to the given text.
+- **Navigator:** PanoVLN in bf16, server batch 12, plan ≤ 12 tokens, 10 remembered panoramas at 448 × 224.
+- **Agent (`lwsp/pano_agent.py`):** re-plan after 4–8 actions; −log p budget 1.2; a STOP within 10 actions is
+  executed; 18 turns of 15° per rotation; rotate again when > 8 % of the panorama band is unseen and ≥ 0.75 m
+  from the last rotation; clearance ≥ 0.20 m for planned steps, 0.15 / 0.11 m fallback maps; detours up to 40
+  steps; squeeze gap and route clearance 0.12 m; after 6 turn-only plans a step is forced; 10 actions kept in
+  reserve before the 500-action limit.
+- **Map (`lwsp/heightmap.py`):** 5 cm cells; heights from 1.5 m below to 2.5 m above the floor in 5 cm bins; a
+  rise of more than 0.20 m is an obstacle; seen-through surfaces erased up to 3.5 m away.
+- **Policy (`lwsp/build_weights.py`):** 33 × 33 grid of 10 cm cells, 24 heading bins, 32 loops, d_model 245,
+  13 heads, 667,506 weights.
+</details>
 
-**Q2. Do I submit code, weights, or a container?**
+<details>
+<summary><b>Environment, GPU memory and runtime</b></summary>
 
-No code, weights, or containers:
-- **Standard Submission:** Upload only the required JSON action-sequence files in a single ZIP.
-- **Award Winners:** Teams qualifying for awards (Top 5, Best Innovative Solution, or RoboPAD presentation) will be expected to contribute to a technical report and may be asked to provide code or models for verification.
+We ran natively on one NVIDIA DGX Spark (GB10, aarch64, 128 GB unified memory, driver 580.178.04), because the
+challenge image is amd64-only.
 
-**Q3. Are `LOOK_UP` and `LOOK_DOWN` valid?**
+- **Simulator environment** (`repro/env/hav313.environment.yml`, `repro/env/hav313.pip-freeze.txt`): Python
+  3.13.18, CUDA 13.0, torch 2.14.1+cu130, numpy 2.5.4. Habitat-Sim **v0.1.7** (`856d4b0`) built from source,
+  headless, with pybind11 2.13.6 and a one-line NumPy 2 fix (`repro/env/habitat-sim-0.1.7.patch`,
+  `repro/env/build_habitat_sim.sh`). The challenge runtime (Habitat-Lab 0.1.7, VLN-CE, `havln_scoring`) is
+  copied from the image and patched for NumPy 2 (`repro/env/patch_runtime_numpy2.py`). Paths:
+  `repro/env/env.sh`.
+- **Navigator and rewriter** (`repro/env/py-panovln.requirements.txt`): transformers 5.5.0, peft 0.18.1,
+  accelerate 1.13.0, timm 1.0.31, in a folder put first on `PYTHONPATH` for these two programs only (`PYPANO`).
+- **Docker:** `repro/Dockerfile` builds on the challenge image with a separate Python 3.12 environment for the
+  navigator. **We could not build or test it** on aarch64; the environment files above are what we ran.
 
-Yes. Both actions are valid and count toward the 500 task steps.
+| Job | GPU memory | Time on one GB10 |
+|---|---|---|
+| navigator server (PanoVLN, bf16) | about 21 GB | — |
+| one simulator worker (incl. rendering) | about 4.7 GB | — |
+| test run: server + 12 workers | about 80 GB total | about 30 h (1.9 episodes/min, navigator-bound) |
+| rewriter training | about 30 GB | about 35 min |
+| rewriting the 3,408 test texts | — | about 25 min |
+</details>
 
-**Q4. Does an action advance a human animation frame?**
+<details>
+<summary><b>Repository map</b></summary>
 
-No. Human animations advance with wall-clock time according to the configured motion FPS, rather than advancing one frame per action. Because execution time is affected by runtime performance and hardware, there is no single fixed wall-clock duration for each action (including `LOOK_UP` and `LOOK_DOWN`). All official submissions are replayed in the standardized organizer-controlled CodaBench environment, which determines competition scores.
-
-**Q5. Does local validation compute a Score?**
-
-`havln-validate` checks structure and coverage only. Local replay can compute
-metrics for development, but only the official replay result published on
-CodaBench for the submitted archive determines leaderboard scores and awards.
-Results from another machine are not accepted as official scores.
-
-**Q6. Why did my ZIP fail validation?**
-
-`SUBMISSION REJECTED:` means the ZIP needs correction: check for a parent
-folder, missing or duplicate split, duplicate/missing episode IDs (778
-`val_seen` and 1,839 `val_unseen` are required), invalid action names, or
-incorrect `STOP` placement. `PASS:` means validation or replay succeeded.
-`SCORING DATA ERROR (organizer):` indicates a scoring-side problem; report
-the submission identifier rather than changing valid predictions.
-
-**Q7. Can the image download Matterport3D for me?**
-
-No. Request access through the [Matterport3D dataset page](https://niessner.github.io/Matterport/):
-sign its Terms of Use and email the form to `matterport3d@googlegroups.com`.
-After approval, use the [HA-VLN 2.0 VLN-CE scene guide](https://github.com/UWMILab/HA-VLN/blob/main/agent/VLN-CE/README.md#scenes-matterport3d),
-and place the licensed scenes under your host data root's
-`scene_datasets/mp3d/`. That root can be anywhere on your machine. When using
-the challenge Docker image, mount it at `/data/havln2` inside the container.
-
-**Q8. Can an agent add more cameras to obtain panoramic or 360-degree views?**
-
-No. Adding cameras to the agent is not allowed. You may obtain a panoramic view by rotating the agent using the provided forward-facing RGB-D camera. All rotation actions used to acquire this view must be included in the submitted action sequence and count toward the 500-action budget.
-
-**Q9. Can the agent read its position and heading during navigation?**
-
-Yes. The agent is permitted to read its position and heading from the simulator agent state (GPS + compass) throughout the episode. You are not required to estimate localization solely from actions and visual odometry.
-
-**Q10. Are pretrained models and external training datasets allowed?**
-
-Yes. Publicly available pretrained models are allowed, including navigation policies trained on other VLN datasets, depth encoders and waypoint predictors from open-source VLN-CE projects, general vision and language models, and off-the-shelf perception models such as person detectors. Datasets from other sources are permitted. The intended training restriction is that HA-R2R validation splits (`val_seen`, `val_unseen`) and test splits must not be used for training.
-
-**Q11. Can an agent use `human_motion.json` or simulator ground-truth human states?**
-
-During validation and test inference, no: the agent must not directly read `human_motion.json` to obtain human positions or motion trajectories for planning. This file is provided to support simulator rendering; during inference, the agent should infer human positions and movements from its camera observations. During training, however, ground-truth human information from released training episodes may be used as privileged supervision, provided that it is not accessed during validation or test inference.
-
-**Q12. Are commercial or closed-source model APIs allowed?**
-
-There is no open-weights-only restriction, and commercial or closed-source model APIs are permitted. However, we encourage participants to develop their own methodological contributions and explore smaller, open-weight models (such as a 7B Qwen-VL model) as components of their approach. We discourage relying primarily on powerful closed-source models, although this is a recommendation rather than an eligibility restriction.
-
-**Q13. Does every action sequence need to end with `STOP`?**
-
-Sequences shorter than 500 actions must end with `STOP`. If an episode reaches the maximum budget of 500 actions, `STOP` may be omitted (the episode is terminated automatically by the evaluator's 500-step limit). In all cases, `STOP` may appear at most once and only as the final action.
-
-## 🔗 Resources and Contact
-
-| Resource | Link |
-|:--|:--|
-| HA-VLN 2.0 | [Project page](https://uwmilab.github.io/HA-VLN-webpage/) & [GitHub](https://github.com/UWMILab/HA-VLN) |
-| RoboWorld 2026 | [Challenge website](https://roboworld2026.github.io/) |
-| Track 2 HA-VLN | [Track website](https://roboworld2026.github.io/track2) |
-| CodaBench Platform | [Submissions and leaderboard](https://www.codabench.org/competitions/18135/) |
-| RoboPAD Workshop | [RoboPAD @ NeurIPS 2026](https://robotpad2026.github.io/) |
-
-For technical support, use [GitHub Issues](https://github.com/roboworld2026/track2/issues).
-For general inquiries, email [roboworld2026@gmail.com](mailto:roboworld2026@gmail.com).
-
-### 💬 Community & Discussion
-
-- **Discord:** [Join the RoboWorld Track 2 Discord](https://discord.gg/S8s8JcxtT)
-- **WeChat Group:** [Join the RoboWorld Track 2 WeChat Group](https://github.com/roboworld2026/roboworld2026.github.io/blob/main/wechat_track2.JPG)
-
-<a href="https://github.com/roboworld2026/roboworld2026.github.io/blob/main/wechat_track2.JPG" target="_blank"><img src="https://raw.githubusercontent.com/roboworld2026/roboworld2026.github.io/main/wechat_track2.JPG" alt="Track 2 WeChat Group QR Code" width="220" /></a>
-
-## 📄 License and Terms
-
-HA-VLN 2.0, HA-R2R, HAPS2.0, pretrained weights, and source assets retain their upstream
-licenses. Matterport3D requires separate authorized access. Participation is
-governed by the Terms displayed on the official CodaBench competition.
-
-## 📚 Citation
-
-If you use HA-VLN 2.0 or this challenge toolkit, cite the benchmark paper:
-
-```bibtex
-@inproceedings{dong2026havln,
-  author    = {Dong, Yifei and Wu, Fengyi and He, Qi and Kong, Lingdong and Li, Heng and Li, Minghan and Cheng, Zebang and Zhou, Yuxuan and Sun, Jingdong and Dai, Qi and Hauptmann, Alexander G. and Cheng, Zhi-Qi},
-  title     = {{HA-VLN 2.0: An Open Benchmark and Leaderboard for Human-Aware Navigation in Discrete and Continuous Environments with Dynamic Multi-Human Interactions}},
-  booktitle = {2026 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)},
-  year      = {2026},
-}
-
-@misc{roboworld2026track2,
-  title={Track 2 | HA-VLN: Human-Aware Vision-and-Language Navigation},
-  author={RoboWorld Challenge 2026 Organizers},
-  year={2026},
-  howpublished={https://roboworld2026.github.io/track2}
-}
+```
+lwsp/                       the agent: perception, height map, point memory, panorama, hand-set policy
+  network/                  the policy weights (weights.npz, network.json), rebuilt by lwsp/build_weights.py
+scripts/run_lwsp.py         simulator loop / episode runner
+scripts/panovln_server.py   navigator server   (scripts/panovln_model.py: PanoVLN wrapper)
+scripts/train_rewriter.py   rewriter training and inference
+scripts/collect_rewriter_pairs.py   training-pair builder
+scripts/make_submission.py  merge + official validator + ZIP
+scripts/score_dev.py        official-formula scorer for validation runs
+scripts/*.py (others)       development diagnostics and explored ideas, not in the scored path
+weights/rewriter/           submitted LoRA adapter (sha256 3fe9b6b3…)
+weights/rewrites_test.json  rewritten test instructions used by the submission (sha256 9c6e30e9…)
+repro/                      the commands above, environment files, logs of our checks
+docs/figures/               the figures of this README and the scripts that draw them
+tests/                      unit tests of lwsp/
+cma/, examples/, assets/    from the official challenge toolkit
 ```
 
-## 🤝 Acknowledgements
+`weights/rewriter/adapter_config.json` names `/dev/shm/qwen3b`, our local copy of Qwen at training time; that
+path is not read, because `repro/rewrite.sh` passes the base model path.
+</details>
 
-The track is organized by the RoboWorld Challenge 2026 team and affiliated with
-the RoboPAD Workshop at NeurIPS 2026. We thank the HA-VLN 2.0 and VLN-CE authors,
-dataset and simulator contributors, Matterport3D, and CodaBench.
+<details>
+<summary><b>Regenerating the figures</b></summary>
+
+```bash
+# episode figures: rerun episode 1149 with frame and panorama dumps (navigator server running), then draw
+repro/run_agent.sh val_unseen $W/repro/figs/parts $W/repro/valL_scratch/rewrites_val_unseen.json 1 \
+    --only 1149 --network $W/repro/trained/network \
+    --measurements DISTANCE_TO_GOAL SUCCESS COLLISIONS --dump-frames --keep-inputs
+(source repro/config.sh; $PY docs/figures/render_episode.py extract 1149 $W/repro/figs/parts/0)
+uv run --no-project --with matplotlib --with numpy python docs/figures/render_episode.py plot 1149
+# charts: from the step-4 val runs, the test rewrites and the training logs
+(source repro/config.sh; $PY docs/figures/make_figures.py extract)
+uv run --no-project --with matplotlib --with numpy python docs/figures/make_figures.py plot
+```
+
+The extracted numbers are kept in `docs/figures/data/`, so `plot` works without the runs.
+</details>
+
+---
+
+<sub>Built on the official [RoboWorld 2026 Track 2 toolkit](https://github.com/roboworld2026/track2) and the
+[HA-VLN 2.0](https://arxiv.org/abs/2503.14229) runtime. Our thanks to the organisers and to the authors of PanoVLN,
+Qwen2.5, LoopedWSP, VLN-CE and Habitat.</sub>
