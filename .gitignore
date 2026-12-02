@@ -4,3 +4,9 @@ __pycache__/
 /cma-deps/
 /cma-submission/
 /cma-smoke*/
+
+# NeuroStars: never commit credentials or the reply draft (personal details)
+.env
+repro/REPLY_DRAFT.md
+# view head: added after the final entry (2026-11-29), not part of CodaBench 1072524
+lwsp/network/view_head*.npz

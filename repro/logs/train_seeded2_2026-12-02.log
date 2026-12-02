@@ -1,0 +1,15 @@
+wrote ~/Documents/challenge/havln-work/repro/trained2/network: d_model=245 d_ff=364 heads=13 loops=32 weights=667506
+policy weights identical to the submitted lwsp/network
+Loading weights:   0%|          | 0/434 [00:00<?, ?it/s]Loading weights:  72%|███████▏  | 311/434 [00:00<00:00, 3097.38it/s]Loading weights: 100%|██████████| 434/434 [00:00<00:00, 3772.83it/s]
+10298 training pairs, 240 held out, 858 steps, held-out loss before 2.992
+`use_cache=True` is incompatible with gradient checkpointing. Setting `use_cache=False`.
+  return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+step 100/858 loss 1.158 held-out 0.854 (243 s)
+step 200/858 loss 0.684 held-out 0.814 (488 s)
+step 300/858 loss 0.811 held-out 0.787 (732 s)
+step 400/858 loss 0.706 held-out 0.767 (975 s)
+step 500/858 loss 0.740 held-out 0.759 (1221 s)
+step 600/858 loss 0.609 held-out 0.747 (1463 s)
+step 700/858 loss 0.935 held-out 0.743 (1706 s)
+step 800/858 loss 0.976 held-out 0.740 (1952 s)
+step 858/858 loss 0.756 held-out 0.740 (2099 s)
