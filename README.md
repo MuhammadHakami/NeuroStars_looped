@@ -105,6 +105,19 @@ prefix whose cumulative −log p stays within 1.2 and ask again after 4–8 acti
 next 10 actions is executed. Under near-ideal conditions PanoVLN succeeded on 62 % of 40 development episodes,
 against 35 % for our earlier StreamVLN + planner agent on the same scans, so we built around it.
 
+<p align="center">
+<img src="docs/figures/gif/decisions_1649.gif" alt="Animation of val_unseen episode 1649, action by action. Left: the camera. Centre: the area seen from above, with the path coloured by the navigator decision each step follows: blue forward, orange turn left, green turn right, red stop. Right: the navigator's state at 1,998 decisions on its two main axes, where the three colours form three clusters, with the decisions of this episode joined by a line. Bottom: a colour band of the decision in force at every action, and the navigator's probability of each first action" width="100%">
+</p>
+
+<p align="center"><sub>
+The navigator's decisions, synced to the actions of one episode. <b>Centre:</b> the area, with the path coloured
+by the decision each step follows. <b>Right:</b> the navigator's last-layer state at all 1,998 val_unseen
+decisions on its own two main axes (22 % and 15 % of the variance, axes fitted on train houses): forward, left
+and right form three clusters, and the large dot is the current decision. <b>Bottom:</b> the decision in force at
+every action and the probability the navigator gave each first action
+(<a href="docs/figures/render_gif.py">render_gif.py decisions</a>).
+</sub></p>
+
 ### 4 · Step: walk only where the floor is known
 
 Every action, including the turns of a scan, is emitted by a **LoopedWSP policy**: a looped transformer whose
@@ -585,7 +598,7 @@ weights/rewriter/           submitted LoRA adapter (sha256 3fe9b6b3…)
 weights/rewrites_test.json  rewritten test instructions used by the submission (sha256 9c6e30e9…)
 repro/                      the commands above, environment files, logs of our checks
 docs/figures/               the figures of this README and the scripts that draw them
-docs/figures/gif/           the animations (docs/figures/render_gif.py: episode, scan, before/after, loops, depth, rosetta)
+docs/figures/gif/           the animations (docs/figures/render_gif.py: episode, scan, decisions, before/after, loops, depth, rosetta, inside)
 scripts/rosetta_wsp.py      LoopedWSP checks on real calls and the one-linear-map alignment with the navigator
 tests/                      unit tests of lwsp/
 cma/, examples/, assets/    from the official challenge toolkit
