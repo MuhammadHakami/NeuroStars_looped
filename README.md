@@ -32,6 +32,15 @@ The 117-word instruction is rewritten to <i>"Walk around the sofa and stop at th
 
 ---
 
+## What is new
+
+| | Strategy | Measured effect |
+|---|---|---|
+| **1** | **LoopedWSP policy.** Every action comes from a looped transformer whose 667,506 weights are written in closed form by weight-space programming: a wavefront route search in 32 passes of one shared block. No training data, rebuilt bit for bit. | official score **34.3 → 46.2–47.3** on 115 paired episodes; 6–10× fewer colliding steps |
+| **2** | **Training placed by measured information flow.** With identical images the frozen navigator loses its stop decision in the text channel, so the single trained component is a small LoRA that rewrites the instruction. | stops at the goal **33 % → 53 %** |
+| **3** | **One camera, panoramic navigator.** RGB-D frames become a coloured point memory that is re-rendered as a 360° panorama, so a public panoramic navigator runs frozen on the single permitted camera. | 62 % vs 35 % success against our earlier agent on the same scans |
+| **4** | **People as geometry.** A height-layered map blocks cells occupied by people and frees them once they are seen through. No detector, no human annotation. | 0.04 % of planned steps touch a wall or a person |
+
 ## The idea in one picture
 
 ```mermaid
