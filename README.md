@@ -153,7 +153,7 @@ from the construction. We read the residual stream after each pass on calls reco
 | Check on real calls | Result |
 |---|---|
 | Wave in the residual stream vs an ordinary breadth-first search, every one of the 1,089 cells, 2,000 route calls | identical in **2,000 of 2,000** |
-| The same check on the maps of 3,709 navigator decisions (train and val_unseen houses) | identical in **3,702**; in the cases we inspected, one cell arrives one pass late where two diagonal parents tie and one would cut a corner |
+| The same check on the maps of 4,039 navigator decisions (train and val_unseen houses) | identical in **4,032**; in the cases we inspected, one cell arrives one pass late where two diagonal parents tie and one would cut a corner |
 | Pass in which the emitted action becomes final, against the distance of the sub-goal | grows with distance (r = 0.61); for most distances the median equals the distance |
 | Is 32 passes enough? | the action is final by pass 31 in every one of the 2,000 calls; 43 % are final after one pass, 90 % by pass 10 |
 
@@ -260,7 +260,7 @@ a few pairs) to navigation:
 | **Space X (learned)** | the navigator's layer-18 state of each of the 30 panorama columns (12° each), 2,560 numbers |
 | **Space Y (programmed)** | the LoopedWSP wave on the agent's height map, read from the residual stream: how far the floor is free along that column's direction, and in which pass the wave arrives at 0.5, 1.0 and 1.5 m |
 | **The map** | one linear map X → Y (ridge), fitted on **train houses only** (2,041 decisions, 51 houses) |
-| **The test** | every number below is measured in **val_unseen houses** (1,668 decisions, 95 episodes, 11 houses); nothing is fitted there |
+| **The test** | every number below is measured in **val_unseen houses** (1,998 decisions, 115 episodes, 11 houses); nothing is fitted there |
 
 <p align="center">
 <img src="docs/figures/gif/rosetta_1649.gif" alt="Animation of val_unseen episode 1649 with three panels: the camera, the agent's map with its path, and a polar plot of the free floor around the agent. At every navigator decision the filled shape, computed by the LoopedWSP wave, and the blue outline, read from the navigator's states through one linear map, are redrawn and largely overlap" width="100%">
@@ -275,16 +275,16 @@ quantity read from the navigator's column states through the one linear map from
 
 | Measured in val_unseen houses | Result | Control |
 |---|---|---|
-| free reach per direction, navigator → LoopedWSP through the one linear map | **r = 0.79** (R² 0.63) | 0.05 with the train pairs shuffled |
-| wave arrival pass at 0.5 / 1.0 / 1.5 m | r = 0.72 / 0.72 / 0.69 | |
-| the same map fitted on only 3 / 10 / 100 train decisions | r = 0.62 / 0.66 / 0.72 | mean of 5 draws |
-| neighbours shared by the two spaces (mutual 10-nearest-neighbour) | 0.114 | 0.006 with pairs shuffled |
-| one rotation of 16 axes, then find a decision's own wave among 1,668 | top-1 3.1 %, top-5 8.9 % | chance 0.06 %, 0.3 % |
+| free reach per direction, navigator → LoopedWSP through the one linear map | **r = 0.80** (R² 0.64) | 0.03 with the train pairs shuffled |
+| wave arrival pass at 0.5 / 1.0 / 1.5 m | r = 0.71 / 0.72 / 0.70 | |
+| the same map fitted on only 3 / 10 / 100 train decisions | r = 0.63 / 0.67 / 0.73 | mean of 5 draws |
+| neighbours shared by the two spaces (mutual 10-nearest-neighbour) | 0.112 | 0.005 with pairs shuffled |
+| one rotation of 16 axes, then find a decision's own wave among 1,998 | top-1 2.8 %, top-5 7.8 % | chance 0.05 %, 0.25 % |
 
 What this says, and what it does not. The free-space geometry that LoopedWSP computes by construction is
 linearly present in the navigator's learned states, in unseen houses, and three paired decisions already
 recover most of it. The two spaces are far from identical: a pure rotation finds the exact matching decision
-only 3 % of the time, though that is 50 times chance. And presence is not use: the navigator's states carry
+only 3 % of the time, though that is over 50 times chance. And presence is not use: the navigator's states carry
 this geometry, yet 6 % of its directly executed steps collide (the before/after table above), which is why the
 policy, not the navigator, decides each step ([rosetta_wsp.py](scripts/rosetta_wsp.py)).
 
