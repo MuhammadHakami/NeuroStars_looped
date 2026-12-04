@@ -168,6 +168,7 @@ def run_scan(args, split, scan, episode_ids, state):
             agent.direct = bool(getattr(args, "direct_plan", False))
             if getattr(args, "dump_frames", False):
                 agent.route_trace = []           # diagnostic: the token grids of every ROUTE call
+                agent.map_trace = []             # diagnostic: the policy's local map at every decision
             trace, done, info, bumps, places = [], False, {}, [], []
             frames = []                          # diagnostic: what the camera saw before each action
             while not done and len(trace) < MAX_ACTIONS:
@@ -221,6 +222,12 @@ def run_scan(args, split, scan, episode_ids, state):
                 numpy.savez_compressed(args.output_dir / "frames" / f"{episode.episode_id}.npz",
                                        rgb=numpy.stack([f[0] for f in frames]),
                                        depth=numpy.stack([f[1] for f in frames]))
+                maps = getattr(agent, "map_trace", None)
+                if maps:
+                    numpy.savez_compressed(args.output_dir / "frames" / f"{episode.episode_id}-maps.npz",
+                                           steps=numpy.array([m[0] for m in maps]),
+                                           facing=numpy.array([m[1] for m in maps]),
+                                           blocked=numpy.stack([m[2] for m in maps]))
                 routes = getattr(agent, "route_trace", None)
                 if routes:
                     numpy.savez_compressed(args.output_dir / "frames" / f"{episode.episode_id}-routes.npz",

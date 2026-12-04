@@ -272,9 +272,189 @@ def loop_frames(episode_id, run_dir, call):
         yield image
 
 
+# ------------------------------------------------------------------ depth of the loop ----
+def depth_frames(report_file, distances=(4, 10, 17, 29)):
+    """Four real ROUTE calls with sub-goals at growing distance: the action becomes final when the wave arrives."""
+    import torch
+    from lwsp.layout import CENTER, GRID, HEADINGS, LOOPS, make_layout
+    from lwsp.runner import LoopedTransformer
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from rosetta_wsp import passes
+    rows = json.loads(Path(report_file).read_text())["rows"]
+    policy, layout = LoopedTransformer(ROOT / "lwsp/network", dtype=torch.float32), make_layout()
+    calls = []
+    for distance in distances:
+        row = next(r for r in rows if r["distance"] == distance and r["settled"] == distance)
+        tokens = np.load(row["file"])["tokens"][row["call"]].astype(np.int64)
+        cells = tokens[:GRID * GRID]
+        arrival, actions = np.full((GRID, GRID), -1), []
+        for loop, hidden in enumerate(passes(policy, torch.as_tensor(tokens, device=policy.device)[None], LOOPS)):
+            reached = (hidden[0, :GRID * GRID, layout.reached] > 0.5).reshape(GRID, GRID).cpu().numpy()
+            arrival[(arrival < 0) & reached] = loop
+            actions.append(policy.alphabet[int((hidden[0, -1] @ policy.out_w + policy.out_b).argmax())])
+        calls.append({"blocked": cells[:, 3].reshape(GRID, GRID) > 0, "source": cells[:, 4].reshape(GRID, GRID) > 0,
+                      "arrival": arrival, "actions": actions, "heading": int(tokens[-1, 5]), **row})
+    size, pad, top, gap = 7, 10, 58, 14
+    side = GRID * size
+    width = 2 * pad + len(calls) * side + (len(calls) - 1) * gap
+    for loop in list(range(LOOPS + 1)) + [LOOPS] * 14:
+        image = Image.new("RGB", (width, top + side + 62), SURFACE)
+        draw = ImageDraw.Draw(image)
+        draw.text((pad, 8), f"The same block, pass {loop} of {LOOPS}, on four real route calls", font=font(16, True), fill=INK)
+        draw.text((pad, 32), "farther sub-goal (orange) = more passes before the wave reaches the agent (blue) and the action is final",
+                  font=font(12), fill=INK2)
+        for index, call in enumerate(calls):
+            x0 = pad + index * (side + gap)
+            for u in range(GRID):
+                for v in range(GRID):
+                    first = call["arrival"][u, v]
+                    if call["blocked"][u, v]:
+                        colour = (70, 70, 70)
+                    elif 0 <= first <= loop:
+                        colour = tuple(int(a + (b - a) * first / LOOPS) for a, b in zip((214, 236, 250), (16, 78, 139)))
+                    else:
+                        colour = EMPTY
+                    draw.rectangle([x0 + u * size, top + (GRID - 1 - v) * size, x0 + (u + 1) * size - 1,
+                                    top + (GRID - v) * size - 1], fill=colour)
+            for u, v in zip(*np.where(call["source"])):
+                draw.rectangle([x0 + u * size - 2, top + (GRID - 1 - v) * size - 2, x0 + (u + 1) * size + 1,
+                                top + (GRID - v) * size + 1], fill=(242, 166, 0))
+            x, y = x0 + (CENTER + 0.5) * size, top + (GRID - 1 - CENTER + 0.5) * size
+            angle = 2 * math.pi * call["heading"] / HEADINGS
+            draw.polygon([(x + 9 * math.cos(angle + d) * (1 if d == 0 else 0.6), y - 9 * math.sin(angle + d) * (1 if d == 0 else 0.6))
+                          for d in (0, 2.4, -2.4)], fill=AGENT, outline=SURFACE)
+            final = loop >= call["settled"]
+            draw.text((x0, top + side + 8), f"sub-goal {call['distance']} moves away", font=font(12), fill=INK2)
+            draw.text((x0, top + side + 26), f"read-out: {call['actions'][loop] or '(none yet)'}", font=font(12, True),
+                      fill=(0, 138, 23) if final else INK2)
+            draw.text((x0, top + side + 43), f"final since pass {call['settled']}" if final else "not final yet",
+                      font=font(12), fill=(0, 138, 23) if final else INK2)
+        yield image
+
+
+# ------------------------------------------------------------------ the Rosetta rose ----
+ROSE_WSP, ROSE_NAV = (242, 166, 0), (37, 125, 224)
+
+
+def rosetta_frames(episode_id, run_dir, map_file, split, limit):
+    """An episode with, at every navigator decision, two free-space roses: the one the LoopedWSP policy
+    computes on the height map, and the one read from the navigator's column states by ONE linear map
+    that was fitted on train houses."""
+    import torch
+    from lwsp.layout import make_layout
+    from lwsp.runner import LoopedTransformer
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from rosetta_wsp import REACH_M, column_angles, pearson, rose, wave
+    run = Run(episode_id, run_dir, split)
+    part = next(p for p in Path(run_dir).glob("*") if (p / "frames" / f"{episode_id}.npz").exists()) \
+        if not (Path(run_dir) / "frames").exists() else Path(run_dir)
+    fitted = np.load(map_file)
+    maps = np.load(part / "frames" / f"{episode_id}-maps.npz")
+    by_step = {int(s): b for s, b in zip(maps["steps"], maps["blocked"])}
+    columns = np.load(part / "states" / f"{episode_id}-cols.npy").astype(np.float32)
+    policy, layout = LoopedTransformer(ROOT / "lwsp/network", dtype=torch.float32), make_layout()
+    roses = {}
+    for index, decision in enumerate(run.row["decisions"]):
+        blocked = by_step.get(int(decision["step"]))
+        if blocked is None:
+            continue
+        programmed = rose(wave(policy, layout, blocked), decision["facing"])[:, 0]
+        read = ((columns[index] - fitted["x_mean"]) / fitted["x_scale"]) @ fitted["weights"]
+        read = np.clip((read * fitted["y_scale"] + fitted["y_mean"])[:, 0], 0.0, REACH_M)
+        roses[int(decision["step"])] = (programmed, read, column_angles(decision["facing"]), decision["facing"],
+                                        len(roses) + 1)
+    centre, half = window([run])
+    top, painted, current = TopDown(centre, half), 0, None
+    scale = (SIDE / 2 - 34) / REACH_M
+    for step in list(range(0, len(run), max(2, -(-len(run) // limit)))) + [len(run)] * HOLD:
+        while painted <= min(step, len(run) - 1):
+            top.add(*run.chunks[painted])
+            painted += 1
+        latest = [s for s in roses if s <= step]
+        current = roses[max(latest)] if latest else current
+        left = panel(run, top, step, f"{split} episode {episode_id} · the submitted agent")
+        sheet = Image.new("RGB", (left.width + GAP + SIDE, left.height), SURFACE)
+        sheet.paste(left, (0, 0))
+        k = 2
+        dial = Image.new("RGB", (SIDE * k, SIDE * k), SURFACE)
+        draw = ImageDraw.Draw(dial)
+        mid = SIDE * k / 2
+        for ring in (0.5, 1.0, 1.5):
+            r = ring * scale * k
+            draw.ellipse([mid - r, mid - r, mid + r, mid + r], outline=HAIR, width=2)
+            draw.text((mid + 4, mid - r - 2), f"{ring} m", font=font(18), fill=INK2, anchor="lb")
+        if current is not None:
+            programmed, read, angles, facing, number = current
+            point = lambda r, a: (mid + r * scale * k * math.cos(a), mid - r * scale * k * math.sin(a))
+            draw.polygon([point(r, a) for r, a in zip(programmed, angles)], fill=(250, 226, 170), outline=ROSE_WSP)
+            shape = [point(r, a) for r, a in zip(read, angles)]
+            draw.line(shape + shape[:1], fill=ROSE_NAV, width=5, joint="curve")
+            draw.line([(mid, mid), point(0.45, facing)], fill=INK, width=4)
+            draw.ellipse([mid - 7, mid - 7, mid + 7, mid + 7], fill=INK)
+        sheet.paste(dial.resize((SIDE, SIDE), Image.LANCZOS), (left.width + GAP, HEAD))
+        draw = ImageDraw.Draw(sheet)
+        x = left.width + GAP
+        draw.text((x, 8), "free floor around the agent", font=font(15, True), fill=INK)
+        if current is not None:
+            draw.rectangle([x, HEAD + SIDE + 9, x + 11, HEAD + SIDE + 20], fill=(250, 226, 170), outline=ROSE_WSP)
+            draw.text((x + 17, HEAD + SIDE + 6), "LoopedWSP wave (programmed)", font=font(13), fill=INK)
+            draw.line([(x, HEAD + SIDE + 34), (x + 11, HEAD + SIDE + 34)], fill=ROSE_NAV, width=3)
+            draw.text((x + 17, HEAD + SIDE + 26), f"navigator, one linear map · r = {pearson(current[0], current[1]):.2f}", font=font(13), fill=INK)
+        yield sheet
+
+
+# ------------------------------------------------------------------ the scan ----
+def scan_frames(episode_id):
+    """18 turns of the single camera fill the panorama the navigator reads (data of render_episode.py extract)."""
+    data = np.load(Path(__file__).resolve().parent / "data" / f"episode_{episode_id}.npz")
+    meta, scan, pano = json.loads(str(data["meta"])), data["scan"], data["panorama"]
+    seen = np.where(pano.max(axis=(1, 2)) > 8)[0]
+    pano = pano[seen.min():seen.max() + 1]
+    width, cell = 900, 50
+    band = Image.fromarray(pano).resize((width, int(pano.shape[0] * width / pano.shape[1])), Image.BICUBIC)
+    turn = 0
+    for action in (a for prefix in meta["executed"] for a in prefix):
+        if action == "MOVE_FORWARD":
+            break
+        turn += 15 if action == "TURN_LEFT" else -15
+    top, pano_top = 34, 34 + cell + 30
+    height = pano_top + band.height + 44
+    for shown in list(range(1, 19)) + [18] * 16:
+        image = Image.new("RGB", (width, height), SURFACE)
+        draw = ImageDraw.Draw(image)
+        draw.text((0, 8), f"Look: turn {min(shown, 18)} of 18 (15° each) with the single 90° camera", font=font(15, True), fill=INK)
+        for k in range(shown):
+            image.paste(Image.fromarray(scan[k][..., :3]).resize((cell - 2, cell - 2), Image.BICUBIC), (k * cell, top))
+        draw.text((0, pano_top - 22), "the 360° panorama the navigator reads, re-rendered from the point memory "
+                  "(left of the image = left of the agent)", font=font(12), fill=INK2)
+        # the camera starts at the image centre and turns left: 15 degrees per turn, 90 degrees wide
+        covered = (shown - 1) * 15 + 90
+        left = max(0, int(width / 2 - (covered - 45) / 360 * width))
+        right = int(width / 2 + 45 / 360 * width)
+        view = Image.new("RGB", band.size, (20, 20, 20))
+        if shown >= 18:                                # the last frame is the panorama exactly as the navigator got it
+            view = band
+        else:
+            view.paste(band.crop((left, 0, right, band.height)), (left, 0))
+            wrap = covered - 45 - 180                      # past the left edge: continues from the right edge
+            if wrap > 0:
+                start = int(width - wrap / 360 * width)
+                view.paste(band.crop((start, 0, width, band.height)), (start, 0))
+        image.paste(view, (0, pano_top))
+        if shown >= 18:
+            x, y = width / 2 - turn / 360 * width, pano_top + band.height * 0.8
+            draw.line([(width / 2, y), (x, y)], fill=SURFACE, width=7)
+            draw.line([(width / 2, y), (x, y)], fill=AGENT, width=3)
+            side = 1 if x > width / 2 else -1
+            draw.polygon([(x, y), (x - side * 14, y - 8), (x - side * 14, y + 8)], fill=AGENT, outline=SURFACE)
+            draw.text((0, pano_top + band.height + 10), f"the navigator's plan: turn {abs(turn)}° "
+                      f"{'left' if turn > 0 else 'right'}, then walk", font=font(15, True), fill=AGENT)
+        yield image
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("kind", choices=("episode", "compare", "loops"))
+    parser.add_argument("kind", choices=("episode", "compare", "loops", "scan", "depth", "rosetta"))
     parser.add_argument("episode")
     parser.add_argument("paths", nargs="+")
     parser.add_argument("--label", default="")
@@ -282,7 +462,14 @@ def main():
     parser.add_argument("--split", default="val_unseen")
     parser.add_argument("--frames", type=int, default=FRAMES, help="most moving frames (file size)")
     args = parser.parse_args()
-    if args.kind == "episode":
+    if args.kind == "depth":
+        write_gif(depth_frames(args.episode), args.paths[0], fps=6)
+    elif args.kind == "rosetta":
+        run_dir, map_file, out = args.paths
+        write_gif(rosetta_frames(args.episode, run_dir, map_file, args.split, args.frames), out)
+    elif args.kind == "scan":
+        write_gif(scan_frames(args.episode), args.paths[0], fps=4)
+    elif args.kind == "episode":
         run_dir, out = args.paths
         write_gif(frames_of([Run(args.episode, run_dir, args.split)], [args.label], args.frames), out)
     elif args.kind == "compare":
