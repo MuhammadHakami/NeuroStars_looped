@@ -504,6 +504,144 @@ def inside_frames(episode_id, run_dir, table_file, map_file, split, limit):
         yield image
 
 
+# ------------------------------------------------------------------ decisions over time ----
+CLASSES = ("MOVE_FORWARD", "TURN_LEFT", "TURN_RIGHT", "STOP")
+CLASS_TEXT = {"MOVE_FORWARD": "go forward", "TURN_LEFT": "turn left", "TURN_RIGHT": "turn right", "STOP": "stop"}
+CLASS_COLOUR = {"MOVE_FORWARD": (37, 125, 224), "TURN_LEFT": (242, 166, 0), "TURN_RIGHT": (0, 158, 115),
+                "STOP": (214, 48, 49)}
+IDLE = (190, 190, 190)
+
+
+def decision_states(run_dir, split):
+    """The navigator's last-layer state, first planned action and four-way probabilities of every decision."""
+    states, labels, four, episode = [], [], [], []
+    for partial in sorted(Path(run_dir).glob(f"*/partial/{split}-*.json")):
+        for row in json.loads(partial.read_text())["rows"]:
+            file = partial.parents[1] / "states" / f"{row['episode_id']}.npy"
+            if not file.exists():
+                continue
+            saved = np.load(file).astype(np.float32)
+            for index, decision in enumerate(row["decisions"]):
+                states.append(saved[index])
+                labels.append(decision["actions"][0] if decision["actions"] else "STOP")
+                four.append(decision["four"][0])
+                episode.append(row["episode_id"])
+    return np.stack(states), np.array(labels), np.exp(np.array(four)), np.array(episode)
+
+
+def decisions_frames(episode_id, run_dir, train_dir, split, limit):
+    """One episode, action by action: the camera, the area walked, the navigator's state among all its
+    decisions (two main axes, fitted on train houses), and its decision and probabilities over time."""
+    train_states, _, _, _ = decision_states(train_dir, "train")
+    states, labels, four, episode = decision_states(run_dir, split)
+    mean = train_states.mean(axis=0)
+    _, spread, axes = np.linalg.svd(train_states - mean, full_matrices=False)
+    share = spread ** 2 / (spread ** 2).sum()
+    cloud = (states - mean) @ axes[:2].T
+    column = {c: next(k for k in range(4) if int(np.bincount(four[labels == c].argmax(axis=1), minlength=4).argmax()) == k)
+              for c in CLASSES if (labels == c).sum()}                 # which of the four numbers is which action
+    part = next(p for p in Path(run_dir).glob("*") if (p / "frames" / f"{episode_id}.npz").exists())
+    run = Run(episode_id, part, split)
+    mine = np.where(episode == episode_id)[0]
+    steps = np.array([d["step"] for d in run.row["decisions"]])
+    in_force = lambda action: int((steps <= action).sum()) - 1          # index of the decision an action follows
+    width, height = 1000, 650
+    cam, area, box = (20, 64, 236), (272, 64, 300), (590, 64, 980, 364)
+    low, high = np.percentile(cloud, 0.5, axis=0), np.percentile(cloud, 99.5, axis=0)
+    place = lambda p: (box[0] + 10 + (np.clip(p[0], low[0], high[0]) - low[0]) / (high[0] - low[0]) * (box[2] - box[0] - 20),
+                       box[3] - 10 - (np.clip(p[1], low[1], high[1]) - low[1]) / (high[1] - low[1]) * (box[3] - box[1] - 20))
+    back = Image.new("RGB", (width, height), SURFACE)
+    draw = ImageDraw.Draw(back)
+    draw.text((20, 12), f"The navigator's decisions along one episode ({split} {episode_id})", font=font(18, True), fill=INK)
+    draw.text((cam[0], 44), "camera", font=font(12), fill=INK2)
+    draw.text((area[0], 44), "the area: path coloured by the decision it follows", font=font(12), fill=INK2)
+    draw.text((box[0], 44), f"its state at {len(cloud):,} decisions, two main axes", font=font(12), fill=INK2)
+    draw.rectangle(box, fill=(250, 250, 250), outline=HAIR)
+    for p, label in zip(cloud, labels):
+        x, y = place(p)
+        draw.ellipse([x - 1.5, y - 1.5, x + 1.5, y + 1.5], fill=tuple(int(0.45 * 255 + 0.55 * v) for v in CLASS_COLOUR[label]))
+    for index, name in enumerate(CLASSES):
+        x = 20 + index * 150
+        draw.rectangle([x, 380, x + 12, 392], fill=CLASS_COLOUR[name])
+        draw.text((x + 18, 378), CLASS_TEXT[name], font=font(13), fill=INK)
+    draw.rectangle([620, 380, 632, 392], fill=IDLE)
+    draw.text((638, 378), "looking around, no decision yet", font=font(13), fill=INK)
+    draw.text((box[0], box[3] + 34), f"axes: {share[0]:.0%} and {share[1]:.0%} of the variance (fitted on train houses)",
+              font=font(11), fill=INK2)
+    band, plot = (70, 428, 980, 452), (70, 492, 980, 606)
+    draw.text((band[0], band[1] - 16), "the decision each action follows", font=font(12), fill=INK2)
+    draw.text((plot[0], plot[1] - 18), "the navigator's probability of each first action at that decision", font=font(12), fill=INK2)
+    draw.text(((plot[0] + plot[2]) / 2, plot[3] + 6), "actions of the episode", font=font(11), fill=INK2, anchor="ma")
+    for value in (0.0, 0.5, 1.0):
+        y = plot[3] - value * (plot[3] - plot[1])
+        draw.line([(plot[0], y), (plot[2], y)], fill=HAIR)
+        draw.text((plot[0] - 8, y), f"{value:g}", font=font(11), fill=INK2, anchor="rm")
+    at_x = lambda action: band[0] + action / len(run) * (band[2] - band[0])
+    for action in range(len(run)):
+        d = in_force(action)
+        draw.rectangle([at_x(action), band[1], at_x(action + 1), band[3]], fill=CLASS_COLOUR[labels[mine[d]]] if d >= 0 else IDLE)
+    for name, k in column.items():
+        line = []
+        for d, row in enumerate(mine):
+            end = steps[d + 1] if d + 1 < len(steps) else len(run)
+            y = plot[3] - four[row, k] * (plot[3] - plot[1])
+            line += [(at_x(steps[d]), y), (at_x(end), y)]
+        draw.line(line, fill=CLASS_COLOUR[name], width=3)
+    centre, half = window([run])
+    top, painted = TopDown(centre, half), 0
+    scale = area[2] / (2 * half)
+    spot = lambda point, k: ((point[0] - top.u0) * scale * k, (2 * half - (point[1] - top.v0)) * scale * k)
+    for step in list(range(0, len(run), max(2, -(-len(run) // limit)))) + [len(run)] * HOLD:
+        at = min(step, len(run) - 1)
+        while painted <= at:
+            top.add(*run.chunks[painted])
+            painted += 1
+        image = back.copy()
+        draw = ImageDraw.Draw(image)
+        image.paste(Image.fromarray(run.rgb[at]).resize((cam[2], cam[2]), Image.BICUBIC), (cam[0], cam[1]))
+        k = 2
+        plan = Image.fromarray(top.image).resize((area[2] * k, area[2] * k), Image.NEAREST)
+        pen = ImageDraw.Draw(plan)
+        gx, gy = spot(run.goal, k)
+        pen.ellipse([gx - 3 * scale * k, gy - 3 * scale * k, gx + 3 * scale * k, gy + 3 * scale * k], outline=INK2, width=2)
+        for i in range(at):
+            if run.row["actions"][i] == "MOVE_FORWARD":
+                d = in_force(i)
+                a, b = spot(run.path[i], k), spot(run.path[i + 1], k)
+                pen.line([a, b], fill=SURFACE, width=13)
+                pen.line([a, b], fill=CLASS_COLOUR[labels[mine[d]]] if d >= 0 else IDLE, width=9)
+        for d, where in enumerate(steps):
+            if where <= at:
+                x, y = spot(run.path[min(where, len(run.path) - 1)], k)
+                pen.ellipse([x - 9, y - 9, x + 9, y + 9], fill=CLASS_COLOUR[labels[mine[d]]], outline=SURFACE, width=3)
+        pen.polygon([(gx + (9 if j % 2 == 0 else 4) * k * math.sin(j * math.pi / 5), gy - (9 if j % 2 == 0 else 4) * k * math.cos(j * math.pi / 5))
+                     for j in range(10)], fill=INK, outline=SURFACE)
+        x, y = spot(run.path[at], k)
+        heading = run.poses[at][0]
+        pen.polygon([(x + 20 * math.cos(heading + t) * (1 if t == 0 else 0.6), y - 20 * math.sin(heading + t) * (1 if t == 0 else 0.6))
+                     for t in (0, 2.4, -2.4)], fill=INK, outline=SURFACE)
+        image.paste(plan.resize((area[2], area[2]), Image.LANCZOS), (area[0], area[1]))
+        d = in_force(at)
+        trail = [place(cloud[mine[j]]) for j in range(d + 1)]
+        if len(trail) > 1:
+            draw.line(trail, fill=INK2, width=1)
+        for j in range(d + 1):
+            x, y = trail[j]
+            r = 8 if j == d else 4
+            draw.ellipse([x - r, y - r, x + r, y + r], fill=CLASS_COLOUR[labels[mine[j]]], outline=SURFACE if j < d else INK, width=2)
+        draw.text((cam[0], cam[1] + cam[2] + 8), f"action {at + 1} of {len(run)}: {run.row['actions'][at]}", font=font(13, True), fill=INK)
+        if d >= 0:
+            name = labels[mine[d]]
+            draw.text((cam[0], cam[1] + cam[2] + 30), f"following decision {d + 1} of {len(steps)}:", font=font(12), fill=INK2)
+            draw.text((cam[0], cam[1] + cam[2] + 48), f"{CLASS_TEXT[name]}  (P = {four[mine[d], column[name]]:.2f})", font=font(15, True),
+                      fill=CLASS_COLOUR[name])
+        else:
+            draw.text((cam[0], cam[1] + cam[2] + 30), "looking around before the first decision", font=font(12), fill=INK2)
+        x = at_x(at + 0.5)
+        draw.line([(x, band[1] - 3), (x, plot[3] + 2)], fill=INK, width=2)
+        yield image
+
+
 # ------------------------------------------------------------------ the scan ----
 def scan_frames(episode_id):
     """18 turns of the single camera fill the panorama the navigator reads (data of render_episode.py extract)."""
@@ -555,7 +693,7 @@ def scan_frames(episode_id):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("kind", choices=("episode", "compare", "loops", "scan", "depth", "rosetta", "inside"))
+    parser.add_argument("kind", choices=("episode", "compare", "loops", "scan", "depth", "rosetta", "inside", "decisions"))
     parser.add_argument("episode")
     parser.add_argument("paths", nargs="+")
     parser.add_argument("--label", default="")
@@ -565,6 +703,9 @@ def main():
     args = parser.parse_args()
     if args.kind == "depth":
         write_gif(depth_frames(args.episode), args.paths[0], fps=6)
+    elif args.kind == "decisions":
+        run_dir, train_dir, out = args.paths
+        write_gif(decisions_frames(args.episode, run_dir, train_dir, args.split, args.frames), out)
     elif args.kind == "inside":
         run_dir, table, map_file, out = args.paths
         write_gif(inside_frames(args.episode, run_dir, table, map_file, args.split, args.frames), out)
