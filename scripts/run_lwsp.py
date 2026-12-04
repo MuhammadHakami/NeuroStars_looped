@@ -165,6 +165,9 @@ def run_scan(args, split, scan, episode_ids, state):
             agent.reset(pose.position)
             agent.input_dir = (args.output_dir / "inputs" / str(episode.episode_id)
                                if getattr(args, "keep_inputs", False) else None)
+            agent.direct = bool(getattr(args, "direct_plan", False))
+            if getattr(args, "dump_frames", False):
+                agent.route_trace = []           # diagnostic: the token grids of every ROUTE call
             trace, done, info, bumps, places = [], False, {}, [], []
             frames = []                          # diagnostic: what the camera saw before each action
             while not done and len(trace) < MAX_ACTIONS:
@@ -218,6 +221,11 @@ def run_scan(args, split, scan, episode_ids, state):
                 numpy.savez_compressed(args.output_dir / "frames" / f"{episode.episode_id}.npz",
                                        rgb=numpy.stack([f[0] for f in frames]),
                                        depth=numpy.stack([f[1] for f in frames]))
+                routes = getattr(agent, "route_trace", None)
+                if routes:
+                    numpy.savez_compressed(args.output_dir / "frames" / f"{episode.episode_id}-routes.npz",
+                                           steps=numpy.array([r[0] for r in routes]),
+                                           tokens=numpy.stack([r[1] for r in routes]))
             rows.append(row)
             if saved:
                 saved.parent.mkdir(parents=True, exist_ok=True)
@@ -282,6 +290,9 @@ def main():
                         help="route around blocked advances to a world-fixed sub-goal (ROUTE)")
     parser.add_argument("--no-active-scan", action="store_true",
                         help="never pitch the camera down to inspect unseen floor")
+    parser.add_argument("--direct-plan", action="store_true",
+                        help="ABLATION (panovln): execute the navigator's plan step by step without the "
+                             "map: no clearance test, no route search (use with --no-active-scan)")
     parser.add_argument("--passthrough", action="store_true",
                         help="baseline: execute the grounding proposals unchanged")
     parser.add_argument("--measurements", nargs="*", default=[],

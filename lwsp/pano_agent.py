@@ -2,7 +2,7 @@
 
 The agent rotates the single forward camera to see its surroundings, keeps every RGB-D point and
 re-renders the panorama at later positions; it rotates again only when too much is unseen. The
-frozen navigator (PanoVLN) turns panorama + instruction into a short action plan. The hand-built
+frozen navigator (PanoVLN) turns panorama + instruction into a short action plan. The weight-space-programmed
 looped policy executes it on the perceived height map and, when a planned step is not clear,
 routes around the obstacle to the plan's remaining waypoints. Every action is emitted by the policy.
 """
@@ -169,6 +169,8 @@ class PanoAgent:
         self.start_head = None                  # ViewHead for the first decision only (no history yet)
         self.head_mode = "arbiter"              # "control": the head decides every decision
         self.active_scan = active_scan
+        self.direct = False                     # ablation: execute the navigator's plan without the map
+        self.route_trace = None                 # diagnostic: a list collects (step, tokens) of ROUTE calls
         self.script = SCANS[rings]
         self.unseen_limit = unseen_limit
         self.rewrites = rewrites                # {given text: text shown to the navigator}
@@ -262,8 +264,11 @@ class PanoAgent:
         source[u, v] = True
         unseen = self._look_map(position)
         for _ in range(VETOES + 1):
-            action = self.policy.emit(tokenize(floor, source, heading_bin(heading), CMD_ROUTE,
-                                               final=False, unseen=unseen, tilt=self.tilt))[0]
+            tokens = tokenize(floor, source, heading_bin(heading), CMD_ROUTE,
+                              final=False, unseen=unseen, tilt=self.tilt)
+            if self.route_trace is not None:
+                self.route_trace.append((self.steps, tokens.astype(np.uint8)))
+            action = self.policy.emit(tokens)[0]
             if action != "MOVE_FORWARD" or self.memory.step_clear(position, heading, ROUTE_CLEAR_M):
                 return action
             for k in (1, 2, 3):                 # the step itself is too tight: close that way
@@ -423,6 +428,8 @@ class PanoAgent:
 
     def _drive(self, position, heading):
         """Next action of the queued plan, or None when it is done or cannot continue."""
+        if self.direct:                         # ablation: no clearance test, no route search
+            return self._planned_step(position, heading, self.plan[0][0], 0.0) if self.plan else None
         if self.squeeze is not None:
             self.mode = "squeeze"
             action = self._align(heading, self.squeeze)
@@ -538,7 +545,7 @@ class PanoAgent:
                 return action
             self.scan_place = tuple(float(c) for c in position)
             self.scan_floor = unseen_share(self._panorama(position, heading, rgb, heading, True)[1])
-        if not self._stuck(position):
+        if self.direct or not self._stuck(position):
             self._decide(position, heading, rgb)
             action = self._drive(position, heading)
             if action is not None:

@@ -4,7 +4,7 @@
 |---|---|
 | `repro/collect_data.sh`: rebuild the rewriter training pairs from HA-R2R train + R2R-CE train (pinned) | 10,819 pairs, **byte-identical** to the file that trained the submitted adapter (sha256 `a7c1a080…d4d369c4`) |
 | Pinned downloads (Qwen2.5-3B-Instruct, PanoVLN) | sha256 of every weight file matches the pinned Hugging Face revisions; the PanoVLN copy used for the submission matches its revision |
-| `python -m lwsp.build_weights`: rebuild the hand-set policy | `weights.npz` and `network.json` **bit-identical** to `lwsp/network/` |
+| `python -m lwsp.build_weights`: rebuild the LoopedWSP policy (closed-form weights) | `weights.npz` and `network.json` **bit-identical** to `lwsp/network/` |
 | Merge of the saved test runs (`scripts/make_submission.py`) | equals the submitted `test.json` for **3,408 / 3,408** episodes |
 | Rewriting the 3,408 test instructions again with the submitted adapter (`repro/rewrite.sh test`) | **3,408 / 3,408 identical** to `weights/rewrites_test.json` (greedy decoding is deterministic) |
 | `repro/train.sh`: retrain the rewriter from scratch | 858 steps, held-out loss 2.992 → 0.741, 36 min (`retrain_2026-12-02.log`) |

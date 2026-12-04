@@ -2,26 +2,28 @@
 
 <p align="center">
 <b>Our solution to <a href="https://roboworld2026.github.io/track2">RoboWorld 2026 Track 2: Human-Aware Vision-and-Language Navigation (HA-VLN 2.0)</a></b><br>
-One forward RGB-D camera · a frozen pretrained navigator · one small LoRA · a hand-built looped transformer that emits every action
+One forward RGB-D camera · a frozen pretrained navigator · one small LoRA · a weight-space-programmed looped transformer (LoopedWSP) that emits every action
 </p>
 
 <p align="center">
 <img src="https://img.shields.io/badge/final%20entry-CodaBench%201072524-6a4ce2" alt="final entry">
 <img src="https://img.shields.io/badge/Phase%202%20score-48.51-257de0" alt="score 48.51">
 <img src="https://img.shields.io/badge/trained%20weights-one%20LoRA%20(29%20MB)-00b894" alt="one LoRA">
-<img src="https://img.shields.io/badge/hand--set%20weights-667%2C506-f2a600" alt="hand-set weights">
+<img src="https://img.shields.io/badge/LoopedWSP%20weights%20(closed%20form)-667%2C506-f2a600" alt="LoopedWSP weights, written in closed form">
 <img src="https://img.shields.io/badge/reproduced%20from%20scratch-51.38%20vs%2050.13-008a17" alt="reproduced">
 </p>
 
 <p align="center">
-<img src="docs/figures/episode_1149_story.png" alt="Episode 1149: the agent's own top-down point memory with its path, and six camera frames along the way" width="100%">
+<img src="docs/figures/gif/episode_1149.gif" alt="Animated run of val_unseen episode 1149: the camera view on the left, the agent's own top-down point memory growing on the right, with the path it walks to the island table" width="100%">
 </p>
 
 <p align="center"><sub>
-A real run (val_unseen episode 1149, judging data). The 117-word instruction tells of someone napping on the
-couch, friends watching a game, a homeowner searching drawers and a cook; our rewriter reduces it to
-<i>"Walk around the sofa and stop at the island table."</i> The map is the agent's own coloured point memory,
-rebuilt from its camera frames (<a href="docs/figures/render_episode.py">render_episode.py</a>).
+A real run, action by action (val_unseen episode 1149, judging data; rerun 2026-12-04: 162 actions, stopped
+0.46 m from the goal, no collision). Left: the single forward camera. Right: the agent's own coloured point
+memory seen from above, growing as it looks around. Green: steps of the navigator's plan. Orange: detours found
+by the LoopedWSP policy. The star and the 3 m circle are the goal, drawn for the reader; the agent never gets them.
+The 117-word instruction is rewritten to <i>"Walk around the sofa and stop at the island table."</i>
+(<a href="docs/figures/render_gif.py">render_gif.py</a>)
 </sub></p>
 
 | Final Phase 2 entry | Score | SR | NE | CR | TCR |
@@ -41,16 +43,24 @@ flowchart LR
     PM --> P["360° panorama<br/>18 turns, re-rendered"]
     T --> N["PanoVLN, frozen<br/>plan of ≤ 12 actions"]
     P --> N
-    N --> L["LoopedWSP policy<br/>hand-set looped transformer<br/>33×33 grid · 32 loops"]
+    N --> L["LoopedWSP policy<br/>weights programmed in closed form<br/>33×33 grid · 32 loops"]
     HM --> L
     L --> A["every action<br/>FORWARD · TURN · LOOK · STOP"]
 ```
 
 Only the rewriter's LoRA is trained (on HA-R2R **train** only). PanoVLN and Qwen are public checkpoints used
-unchanged. The LoopedWSP policy is *constructed*, not trained: `python -m lwsp.build_weights` writes its
-667,506 weights analytically and reproduces the shipped file bit for bit.
+unchanged. The LoopedWSP policy is *programmed in weight space*, not trained: `python -m lwsp.build_weights` derives its
+667,506 weights in closed form from the algorithm they implement and reproduces the shipped file bit for bit.
 
 ## The story in four moves
+
+<p align="center">
+<img src="docs/figures/episode_1149_story.png" alt="Episode 1149: the agent's own top-down point memory with its path, and six camera frames along the way" width="100%">
+</p>
+
+<p align="center"><sub>
+The same episode as six moments (an earlier run of it; <a href="docs/figures/render_episode.py">render_episode.py</a>).
+</sub></p>
 
 ### 1 · Read: say it shorter
 
@@ -96,11 +106,102 @@ against 35 % for our earlier StreamVLN + planner agent on the same scans, so we 
 
 ### 4 · Step: walk only where the floor is known
 
-Every action, including the turns of a scan, is emitted by one looped transformer block with hand-set weights
-([LoopedWSP](https://github.com/mbzuai-oryx/LoopedWSP)-style), run 32 times on a 33 × 33 grid of 10 cm cells
-around the agent. Its weights implement a wavefront path search, parent pointers, corridor probes and an action
-read-out. Its map comes from a height-layered occupancy grid (5 cm cells, one bit per 5 cm of height), so a
+Every action, including the turns of a scan, is emitted by a **LoopedWSP policy**: a looped transformer whose
+weights are written by weight-space programming
+([LoopedWSP](https://github.com/mbzuai-oryx/LoopedWSP) frame: embed → the same block R times → read-out).
+
+**The method.** Instead of fitting weights to data by gradient descent, each weight matrix is derived in closed
+form from the algorithm the network must run. The network is an ordinary transformer and runs as one
+(`lwsp/runner.py` holds no task logic); only the way its weights are obtained differs.
+
+| | |
+|---|---|
+| **Input** | 1,114 tokens: 33 × 33 map cells of 10 cm around the agent, 24 candidate headings (15° apart), 1 agent token |
+| **Network** | one shared block (13 attention heads + one ReLU MLP, d_model 245, 667,506 weights), applied 32 times |
+| **Attention** | each cell reads its 8 neighbours by matching one-hot coordinates shifted by one cell; a sharpness of 60 makes the soft-max select, in effect, exactly one key |
+| **MLP** | gates that latch "reached" and a parent pointer in a free cell once a neighbour is reached; diagonal moves need both adjacent straight cells free, so a route never cuts a corner |
+| **Loop** | one pass moves a wavefront one cell outward from the sub-goal, so 32 passes reach every cell within 32 moves of the sub-goal, with a shortest route stored as parent pointers |
+| **Read-out** | the agent token reads the parent pointer of its own cell, three corridor probes ahead and the camera tilt, and emits one of the six actions |
+
+Three properties follow from writing the weights instead of training them. There is **no training data**, so
+nothing can leak from validation or test and nothing can overfit. The construction is **exact and
+reproducible**: the build script regenerates the shipped weights bit for bit, and 30 unit tests check the
+behaviour. Every channel of the residual stream has a **named meaning** (`lwsp/layout.py`), so any decision can
+be read back, as in the animation below.
+
+<p align="center">
+<img src="docs/figures/gif/loops_1149.gif" alt="Animation of the 32 passes of the shared block on a real route call of episode 1149: a wave spreads from the sub-goal cell around the blocked cells until it covers the free floor, then the route is read back along the parent pointers and the action is emitted" width="62%">
+</p>
+
+<p align="center"><sub>
+The 32 passes of the shared block on one real call (episode 1149, action 73). The wave starts at the sub-goal
+and spreads one cell per pass around the cells the height map marks as blocked. After the last pass the route is
+read back along the parent pointers and the agent token emits the action. Drawn from the network's own residual
+stream (<a href="docs/figures/render_gif.py">render_gif.py loops</a>).
+</sub></p>
+
+The policy's map comes from a height-layered occupancy grid (5 cm cells, one bit per 5 cm of height), so a
 climbable step differs from a wall and a lintel from the floor under it.
+
+#### Before and after the LoopedWSP policy
+
+To measure what the policy contributes, we ran the same frozen navigator, rewriter and panoramas with the
+policy's map logic switched off: every step of the navigator's plan is executed directly, with no clearance
+test, no route search and no floor check (`--direct-plan --no-active-scan`). Same 115 val_unseen episodes
+(every 16th, judging only), simulator measurements, official formula.
+
+<p align="center">
+<img src="docs/figures/gif/before_after_1649.gif" alt="Episode 1649, two runs. Top: the navigator's plan executed directly reaches the goal area but collides 10 times, shown as red dots. Bottom: with the LoopedWSP policy the agent takes two short detours, shown in orange, and stops 0.6 m from the goal with no collision" width="78%">
+</p>
+
+<p align="center"><sub>
+val_unseen episode 1649, same navigator and instruction. <b>Top, before:</b> the plan executed directly reaches
+the goal area but hits furniture and walls 10 times (red dots); this episode allows none, so it is not a success
+under the official rule. <b>Bottom, after:</b> the LoopedWSP policy refuses the tight steps, routes around
+them (orange) and stops 0.6 m from the goal with no collision.
+</sub></p>
+
+| 115 paired val_unseen episodes | Before: plan executed directly | After: with the LoopedWSP policy (submitted weights) | After (from-scratch weights) |
+|---|---|---|---|
+| **official score** | 34.3 | **46.2** | **47.3** |
+| success (official rule, with the collision allowance) | 40.9 % | 51.3 % | 51.3 % |
+| stopped within 3 m of the goal | 54.8 % | 53.0 % | 53.9 % |
+| forward steps that collided | 386 of 6,183 (6.2 %) | 59 of 6,226 (0.9 %) | 39 of 5,952 (0.7 %) |
+| episodes over their collision allowance | 45 | 12 | 10 |
+| CR / TCR | 0.452 / 3.33 | 0.120 / 0.50 | 0.100 / 0.33 |
+| actions per episode | 151 | 191 | 183 |
+
+The policy does not change *where* the agent ends up: the goal area is reached equally often with and without it,
+because route following is the navigator's job. It changes *how* it gets there: six to ten times fewer
+colliding steps, which is worth 12 to 13 points of the official score. The price is 30 to 40 more actions per
+episode, spent on floor checks and detours.
+
+<details>
+<summary><b>A second pair: episode 241</b></summary>
+<p align="center">
+<img src="docs/figures/gif/before_after_241.gif" alt="Episode 241, two runs. Top: the plan executed directly reaches the goal with 6 collisions. Bottom: with the LoopedWSP policy the agent reaches it with none" width="78%">
+</p>
+</details>
+
+<details>
+<summary><b>Commands for the ablation and the animations</b></summary>
+
+```bash
+# navigator server on a socket, then the ablation on every 16th val_unseen episode (judging only)
+repro/serve_navigator.sh /tmp/panovln.sock &
+python scripts/run_lwsp.py --split val_unseen --output-dir $W/ablation/parts/0 --grounding panovln \
+    --socket /tmp/panovln.sock --instructions $W/repro/valL_submitted/rewrites_val_unseen.json \
+    --explain --no-view-head --direct-plan --no-active-scan --dump-frames --episode-stride 16 \
+    --runtime-config "$RUNTIME_CONFIG" --data-root "$DATA_ROOT" --source-root "$HAVLN_SRC" \
+    --network lwsp/network --measurements DISTANCE_TO_GOAL SUCCESS COLLISIONS
+# the same command without --direct-plan --no-active-scan (and with --only 1649) gives the "after" run
+python docs/figures/render_gif.py compare 1649 BEFORE_DIR AFTER_DIR before_after_1649.gif --labels "BEFORE" "AFTER"
+python docs/figures/render_gif.py episode 1149 RUN_DIR episode_1149.gif
+python docs/figures/render_gif.py loops 1149 RUN_DIR 13 loops_1149.gif      # 13 = index of a route call
+```
+</details>
+
+The rules the policy applies:
 
 - **A planned step is taken only when the map shows ≥ 0.20 m side clearance** (agent radius 0.10 m plus a cell).
 - **Blocked? Detour.** The policy routes to the plan's remaining waypoints (up to 40 steps); after 3 refused
@@ -183,6 +284,7 @@ Each idea was judged on val_unseen, never fitted to it.
 | Heads on the navigator's hidden states for the first turn | the wrong direction is already in the backbone: right in 9 % of the navigator's wrong starts |
 | Low-rank corrections of the navigator (train-house fault catalogue) | no transfer to unseen houses (SR 0.71 → 0.57 on 7 episodes) |
 | Rotation voting at the first decision | +5 of 193 starts, under 1 point |
+| Closed-form edits of the navigator's output rows for STOP and for left/right (Dec 3, after the final entry) | 48.5 and 49.0 vs 50.1 / 51.4 on the same 460 episodes: fewer of the targeted faults, more of the others |
 | View head on layer-18 image tokens (Nov 29–30, after the final entry) | 55.9 vs 49.0 on 45 episodes; **not part of entry 1072524** |
 
 ---
@@ -404,7 +506,7 @@ challenge image is amd64-only.
 <summary><b>Repository map</b></summary>
 
 ```
-lwsp/                       the agent: perception, height map, point memory, panorama, hand-set policy
+lwsp/                       the agent: perception, height map, point memory, panorama, LoopedWSP policy
   network/                  the policy weights (weights.npz, network.json), rebuilt by lwsp/build_weights.py
 scripts/run_lwsp.py         simulator loop / episode runner
 scripts/panovln_server.py   navigator server   (scripts/panovln_model.py: PanoVLN wrapper)
@@ -417,6 +519,7 @@ weights/rewriter/           submitted LoRA adapter (sha256 3fe9b6b3…)
 weights/rewrites_test.json  rewritten test instructions used by the submission (sha256 9c6e30e9…)
 repro/                      the commands above, environment files, logs of our checks
 docs/figures/               the figures of this README and the scripts that draw them
+docs/figures/gif/           the animations (docs/figures/render_gif.py: episode, before/after pair, policy loops)
 tests/                      unit tests of lwsp/
 cma/, examples/, assets/    from the official challenge toolkit
 ```
