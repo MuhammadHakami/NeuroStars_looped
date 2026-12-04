@@ -281,6 +281,25 @@ quantity read from the navigator's column states through the one linear map from
 | neighbours shared by the two spaces (mutual 10-nearest-neighbour) | 0.112 | 0.005 with pairs shuffled |
 | one rotation of 16 axes, then find a decision's own wave among 1,998 | top-1 2.8 %, top-5 7.8 % | chance 0.05 %, 0.25 % |
 
+#### Inside the navigator
+
+<p align="center">
+<img src="docs/figures/gif/inside_1649.gif" alt="Animated four-panel figure for val_unseen episode 1649. Top left: the camera frame. Top right: 9,000 navigator column states on the two main axes of the linear map, coloured by the free floor the LoopedWSP wave computes, with the 30 columns of the current decision as white dots. Middle: two heat maps over the 30 panorama columns and the 24 decisions, the programmed field and the one read from the navigator, which show the same pattern. Bottom: free floor straight ahead from both, as two lines that follow each other" width="100%">
+</p>
+
+<p align="center"><sub>
+The same episode from inside the navigator. <b>Top right:</b> its column states on the two main axes of the
+linear map, coloured by the free floor the LoopedWSP wave assigns to each column; white dots are the 30 columns
+of the current decision. <b>Middle:</b> the programmed field and the one read from the navigator, column by
+column, decision by decision. <b>Bottom:</b> free floor straight ahead, from both
+(<a href="docs/figures/render_gif.py">render_gif.py inside</a>).
+</sub></p>
+
+Where the geometry sits is itself a finding. The two largest axes of the navigator's column states (12 % and
+8 % of their variance) barely carry it (r = −0.11 and 0.03 with the LoopedWSP free reach), while axes 3 to 6
+do (r = −0.43, −0.25, −0.38, −0.26) and the first axis of the linear map reaches r = −0.78. Free space is
+a consistent but secondary direction of the learned state, which fits the next point.
+
 What this says, and what it does not. The free-space geometry that LoopedWSP computes by construction is
 linearly present in the navigator's learned states, in unseen houses, and three paired decisions already
 recover most of it. The two spaces are far from identical: a pure rotation finds the exact matching decision

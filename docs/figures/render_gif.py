@@ -34,6 +34,7 @@ INK, INK2, SURFACE, HAIR, EMPTY = (25, 25, 25), (102, 102, 102), (255, 255, 255)
 MODE_COLOUR = {"plan": (0, 184, 148), "tight": (0, 184, 148), "route": (242, 166, 0), "nudge": (238, 127, 172),
                "squeeze": (0, 138, 23)}
 BUMP, AGENT = (214, 48, 49), (37, 125, 224)
+COLS = 30                                        # panorama columns of 12 degrees
 MODE_TEXT = {"scan": "looking around (scan)", "align": "turning to the plan", "plan": "planned step",
              "tight": "planned step, tight", "route": "detour: route search in the looped policy",
              "nudge": "nudge toward the wanted heading", "squeeze": "squeeze through a gap", "": "floor check"}
@@ -403,6 +404,106 @@ def rosetta_frames(episode_id, run_dir, map_file, split, limit):
         yield sheet
 
 
+# ------------------------------------------------------------------ inside the navigator ----
+def ramp(value):
+    """One hue, light (blocked) to dark (free): free reach 0 .. 1.6 m."""
+    t = float(np.clip(value / 1.6, 0.0, 1.0))
+    return tuple(int(a + (b - a) * t) for a, b in zip((232, 240, 248), (16, 78, 139)))
+
+
+def inside_frames(episode_id, run_dir, table_file, map_file, split, limit):
+    """Where the LoopedWSP geometry is inside the frozen navigator, along one episode: the camera, the
+    column states on the two main axes of the one linear map, both free-space fields over the 30 panorama
+    columns through time, and the read-outs. Table and map: scripts/rosetta_wsp.py build / fit."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from rosetta_wsp import pearson
+    table, fitted = np.load(table_file), np.load(map_file)
+    run = Run(episode_id, run_dir, split)
+    read_all = lambda x: np.clip((((x - fitted["x_mean"]) / fitted["x_scale"]) @ fitted["weights"])
+                                 * fitted["y_scale"] + fitted["y_mean"], 0.0, 1.6)
+    axes = np.linalg.svd(fitted["weights"], full_matrices=False)[0][:, :2]      # the map's two main axes
+    project = lambda x: ((x - fitted["x_mean"]) / fitted["x_scale"]) @ axes
+    rng = np.random.default_rng(0)
+    every = table["columns"].reshape(-1, table["columns"].shape[-1])
+    pick = rng.choice(len(every), 9000, replace=False)
+    cloud, cloud_reach = project(every[pick].astype(np.float32)), table["roses"].reshape(-1, 4)[pick, 0]
+    rows = np.where(table["episode"] == episode_id)[0]
+    rows = rows[np.argsort(table["step"][rows], kind="stable")]
+    steps = table["step"][rows]
+    states = table["columns"][rows].astype(np.float32)                           # (decisions, 30, 2560)
+    programmed, read = table["roses"][rows][:, :, 0], read_all(states)[:, :, 0]
+    points = project(states)
+    agree = [pearson(a, b) for a, b in zip(programmed, read)]
+    ahead = lambda field: field[:, 14:16].mean(axis=1)                           # the two centre columns
+    sys.path.insert(0, str(ROOT / "scripts"))
+    width, height = 1000, 690
+    box = (470, 64, 980, 300)                                                    # scatter panel
+    low, high = np.percentile(cloud, 0.5, axis=0), np.percentile(cloud, 99.5, axis=0)
+    place = lambda p: (box[0] + 8 + (p[0] - low[0]) / (high[0] - low[0]) * (box[2] - box[0] - 16),
+                       box[3] - 8 - (p[1] - low[1]) / (high[1] - low[1]) * (box[3] - box[1] - 16))
+    back = Image.new("RGB", (width, height), SURFACE)
+    draw = ImageDraw.Draw(back)
+    draw.text((20, 12), "Inside the frozen navigator: where the LoopedWSP free-space geometry lives", font=font(18, True), fill=INK)
+    draw.text((20, 42), "camera frame before the action", font=font(12), fill=INK2)
+    draw.text((box[0], 42), f"navigator column states on the map's two main axes (9,000 of {len(every):,})", font=font(12), fill=INK2)
+    draw.rectangle(box, fill=(250, 250, 250), outline=HAIR)
+    for p, reach in zip(cloud, cloud_reach):
+        if (p >= low).all() and (p <= high).all():
+            x, y = place(p)
+            draw.rectangle([x, y, x + 1, y + 1], fill=ramp(reach))
+    for k in range(60):
+        draw.line([(box[0] + k * 2, box[3] + 8), (box[0] + k * 2, box[3] + 18)], fill=ramp(k / 60 * 1.6), width=2)
+    draw.text((box[0] + 128, box[3] + 6), "colour: free floor along the column (LoopedWSP wave), 0 to 1.6 m", font=font(11), fill=INK2)
+    heat_x, heat_w, cell_h = 70, 910, 3
+    heat_top = (370, 370 + COLS * cell_h + 26)
+    for top, name in zip(heat_top, ("LoopedWSP wave (programmed): free floor per panorama column, left of the agent at the top",
+                                    "read from the navigator's column states through the one linear map (fitted on train houses)")):
+        draw.text((heat_x, top - 16), name, font=font(12), fill=INK2)
+    line_box = (heat_x, 612, heat_x + heat_w, 660)
+    draw.text((heat_x, line_box[1] - 16), "free floor straight ahead: programmed (orange) and read from the navigator (blue), 0 to 1.6 m",
+              font=font(12), fill=INK2)
+    draw.text((heat_x + heat_w // 2, line_box[3] + 2), "navigator decisions along the episode", font=font(11), fill=INK2, anchor="ma")
+    count = len(rows)
+    step_w = heat_w / count
+    for top, field in zip(heat_top, (programmed, read)):
+        for d in range(count):
+            for c in range(COLS):
+                draw.rectangle([heat_x + d * step_w, top + c * cell_h, heat_x + (d + 1) * step_w - 1, top + (c + 1) * cell_h - 1],
+                               fill=ramp(field[d, c]))
+    level = lambda v: line_box[3] - v / 1.6 * (line_box[3] - line_box[1])
+    for field, colour in ((ahead(programmed), ROSE_WSP), (ahead(read), ROSE_NAV)):
+        draw.line([(heat_x + (d + 0.5) * step_w, level(v)) for d, v in enumerate(field)], fill=colour, width=3)
+    draw.line([(heat_x, line_box[3]), (heat_x + heat_w, line_box[3])], fill=HAIR)
+    for step in list(range(0, len(run), max(2, -(-len(run) // limit)))) + [len(run)] * HOLD:
+        at = min(step, len(run) - 1)
+        done = int((steps <= at).sum())
+        image = back.copy()
+        draw = ImageDraw.Draw(image)
+        image.paste(Image.fromarray(run.rgb[at]).resize((236, 236), Image.BICUBIC), (20, 64))
+        draw.text((272, 70), f"action {at + 1} of {len(run)}", font=font(15, True), fill=INK)
+        draw.text((272, 94), run.row["actions"][at], font=font(13), fill=INK)
+        draw.text((272, 114), MODE_TEXT.get(run.row["modes"][at], ""), font=font(12), fill=INK2)
+        draw.text((272, 142), f"{run.to_goal[at]:.1f} m to the goal", font=font(13), fill=INK2)
+        if done:
+            d = done - 1
+            draw.text((272, 176), f"decision {done} of {count}", font=font(13, True), fill=INK)
+            draw.text((272, 198), "two fields agree:", font=font(12), fill=INK2)
+            draw.text((272, 216), f"r = {agree[d]:.2f}", font=font(20, True), fill=ROSE_NAV)
+            draw.text((272, 246), "white dots: the 30 columns", font=font(11), fill=INK2)
+            draw.text((272, 261), "of this decision", font=font(11), fill=INK2)
+            for p, reach in zip(points[d], programmed[d]):
+                x, y = place(np.clip(p, low, high))
+                draw.ellipse([x - 5, y - 5, x + 5, y + 5], fill=SURFACE, outline=INK, width=2)
+                draw.ellipse([x - 2, y - 2, x + 2, y + 2], fill=ramp(reach))
+            x = heat_x + (d + 0.5) * step_w
+            draw.line([(x, heat_top[0] - 2), (x, line_box[3] + 1)], fill=INK, width=2)
+            later = heat_x + done * step_w                                        # not decided yet: veiled
+            veil = Image.new("RGB", (int(heat_x + heat_w - later) + 1, line_box[3] - heat_top[0] + 4), SURFACE)
+            image.paste(Image.blend(image.crop((int(later), heat_top[0] - 2, int(later) + veil.width, heat_top[0] - 2 + veil.height)),
+                                    veil, 0.82), (int(later), heat_top[0] - 2))
+        yield image
+
+
 # ------------------------------------------------------------------ the scan ----
 def scan_frames(episode_id):
     """18 turns of the single camera fill the panorama the navigator reads (data of render_episode.py extract)."""
@@ -454,7 +555,7 @@ def scan_frames(episode_id):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("kind", choices=("episode", "compare", "loops", "scan", "depth", "rosetta"))
+    parser.add_argument("kind", choices=("episode", "compare", "loops", "scan", "depth", "rosetta", "inside"))
     parser.add_argument("episode")
     parser.add_argument("paths", nargs="+")
     parser.add_argument("--label", default="")
@@ -464,6 +565,9 @@ def main():
     args = parser.parse_args()
     if args.kind == "depth":
         write_gif(depth_frames(args.episode), args.paths[0], fps=6)
+    elif args.kind == "inside":
+        run_dir, table, map_file, out = args.paths
+        write_gif(inside_frames(args.episode, run_dir, table, map_file, args.split, args.frames), out)
     elif args.kind == "rosetta":
         run_dir, map_file, out = args.paths
         write_gif(rosetta_frames(args.episode, run_dir, map_file, args.split, args.frames), out)
