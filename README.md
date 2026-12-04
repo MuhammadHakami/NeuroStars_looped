@@ -2,7 +2,7 @@
 
 <p align="center">
 <b>Our solution to <a href="https://roboworld2026.github.io/track2">RoboWorld 2026 Track 2: Human-Aware Vision-and-Language Navigation (HA-VLN 2.0)</a></b><br>
-One forward RGB-D camera · a frozen pretrained navigator · one small LoRA · a weight-space-programmed looped transformer (LoopedWSP) that emits every action
+One forward RGB-D camera · a frozen pretrained navigator · one small LoRA · a looped transformer built by Looped Weight-Space Programming (LoopedWSP) that emits every action
 </p>
 
 <p align="center">
@@ -36,7 +36,7 @@ The 117-word instruction is rewritten to <i>"Walk around the sofa and stop at th
 
 | | Strategy | Measured effect |
 |---|---|---|
-| **1** | **LoopedWSP policy.** Every action comes from a looped transformer whose 667,506 weights are written in closed form by weight-space programming: a wavefront route search in 32 passes of one shared block. No training data, rebuilt bit for bit. | official score **34.3 → 46.2–47.3** on 115 paired episodes; 6–10× fewer colliding steps |
+| **1** | **Looped Weight-Space Programming (LoopedWSP) policy.** Every action comes from a looped transformer whose 667,506 weights are written in closed form by weight-space programming: a wavefront route search in 32 passes of one shared block. No training data, rebuilt bit for bit. | official score **34.3 → 46.2–47.3** on 115 paired episodes; 6–10× fewer colliding steps |
 | **2** | **Training placed by measured information flow.** With identical images the frozen navigator loses its stop decision in the text channel, so the single trained component is a small LoRA that rewrites the instruction. | stops at the goal **33 % → 53 %** |
 | **3** | **One camera, panoramic navigator.** RGB-D frames become a coloured point memory that is re-rendered as a 360° panorama, so a public panoramic navigator runs frozen on the single permitted camera. | 62 % vs 35 % success against our earlier agent on the same scans |
 | **4** | **People as geometry.** A height-layered map blocks cells occupied by people and frees them once they are seen through. No detector, no human annotation. | 0.04 % of planned steps touch a wall or a person |
@@ -62,14 +62,6 @@ unchanged. The LoopedWSP policy is *programmed in weight space*, not trained: `p
 667,506 weights in closed form from the algorithm they implement and reproduces the shipped file bit for bit.
 
 ## The story in four moves
-
-<p align="center">
-<img src="docs/figures/episode_1149_story.png" alt="Episode 1149: the agent's own top-down point memory with its path, and six camera frames along the way" width="100%">
-</p>
-
-<p align="center"><sub>
-The same episode as six moments (an earlier run of it; <a href="docs/figures/render_episode.py">render_episode.py</a>).
-</sub></p>
 
 ### 1 · Read: say it shorter
 
@@ -103,7 +95,7 @@ The navigator was trained on panoramas; the challenge gives one 90° forward cam
 every later position. It turns again only when more than 8 % of the panorama band is unseen and it is at least
 0.75 m from the last full turn.
 
-<p align="center"><img src="docs/figures/episode_1149_panorama.png" alt="The 18 scan frames and the panorama PanoVLN reads at the first decision of episode 1149, with its plan: turn 150 degrees left, then walk" width="100%"></p>
+<p align="center"><img src="docs/figures/gif/scan_1149.gif" alt="Animation: the 18 scan frames of episode 1149 arrive one by one and fill the 360 degree panorama the navigator reads; at the end its plan is drawn: turn 150 degrees left, then walk" width="100%"></p>
 
 ### 3 · Decide: ask a navigator that already knows houses
 
@@ -148,6 +140,26 @@ and spreads one cell per pass around the cells the height map marks as blocked. 
 read back along the parent pointers and the agent token emits the action. Drawn from the network's own residual
 stream (<a href="docs/figures/render_gif.py">render_gif.py loops</a>).
 </sub></p>
+
+#### Evidence from the residual stream
+
+Because every channel has a meaning, the claims above can be checked on real calls instead of being taken
+from the construction. We read the residual stream after each pass on calls recorded in train houses.
+
+<p align="center">
+<img src="docs/figures/gif/loops_depth.gif" alt="Animation of four real route calls side by side, with sub-goals 4, 10, 17 and 29 moves away. The wave spreads one cell per pass; each call's read-out turns green and final in the pass in which the wave reaches the agent" width="100%">
+</p>
+
+| Check on real calls | Result |
+|---|---|
+| Wave in the residual stream vs an ordinary breadth-first search, every one of the 1,089 cells, 2,000 route calls | identical in **2,000 of 2,000** |
+| The same check on the maps of 3,709 navigator decisions (train and val_unseen houses) | identical in **3,702**; in the cases we inspected, one cell arrives one pass late where two diagonal parents tie and one would cut a corner |
+| Pass in which the emitted action becomes final, against the distance of the sub-goal | grows with distance (r = 0.61); for most distances the median equals the distance |
+| Is 32 passes enough? | the action is final by pass 31 in every one of the 2,000 calls; 43 % are final after one pass, 90 % by pass 10 |
+
+So the loop is the algorithm's iteration count: the same weights solve a near sub-goal in a few passes and a
+far one in many, and the depth is used only when the map needs it
+([rosetta_wsp.py depth](scripts/rosetta_wsp.py)).
 
 The policy's map comes from a height-layered occupancy grid (5 cm cells, one bit per 5 cm of height), so a
 climbable step differs from a wall and a lintel from the floor under it.
@@ -221,13 +233,6 @@ The rules the policy applies:
   like furniture does; cells that are later *seen through* are erased, so someone who walked away stops
   blocking the route.
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/step_safety-dark.png">
-  <img src="docs/figures/step_safety-light.png" alt="Share of forward steps that collided, by step kind: planned steps 0.04 percent, detours 1.7 percent, squeezes 7.7 percent" width="80%">
-</picture>
-</p>
-
 | Forward step kind (920 val_unseen runs, judging only) | Steps | Touched a wall or a person |
 |---|---|---|
 | planned step, clear on our map | 35,568 | 15 (0.04 %) |
@@ -243,18 +248,51 @@ The rules the policy applies:
 </picture>
 </p>
 
+## Rosetta: the programmed policy and the learned navigator share one geometry
+
+The agent holds two very different networks. The LoopedWSP policy's free-space geometry is *written* into its
+weights. The navigator's was *learned* from data and never saw our map. Do they agree? We adapt the recipe of
+[Platonic Reasoning](https://github.com/galilai-group/platonic-reasoning) (two frozen spaces, one linear map,
+a few pairs) to navigation:
+
+| | |
+|---|---|
+| **Space X (learned)** | the navigator's layer-18 state of each of the 30 panorama columns (12° each), 2,560 numbers |
+| **Space Y (programmed)** | the LoopedWSP wave on the agent's height map, read from the residual stream: how far the floor is free along that column's direction, and in which pass the wave arrives at 0.5, 1.0 and 1.5 m |
+| **The map** | one linear map X → Y (ridge), fitted on **train houses only** (2,041 decisions, 51 houses) |
+| **The test** | every number below is measured in **val_unseen houses** (1,668 decisions, 95 episodes, 11 houses); nothing is fitted there |
+
+<p align="center">
+<img src="docs/figures/gif/rosetta_1649.gif" alt="Animation of val_unseen episode 1649 with three panels: the camera, the agent's map with its path, and a polar plot of the free floor around the agent. At every navigator decision the filled shape, computed by the LoopedWSP wave, and the blue outline, read from the navigator's states through one linear map, are redrawn and largely overlap" width="100%">
+</p>
+
+<p align="center"><sub>
+Active navigation in a house neither network was fitted on. Right: free floor around the agent at each
+decision. <b>Filled:</b> what the LoopedWSP wave computes on the height map. <b>Blue line:</b> the same
+quantity read from the navigator's column states through the one linear map from train houses
+(<a href="docs/figures/render_gif.py">render_gif.py rosetta</a>).
+</sub></p>
+
+| Measured in val_unseen houses | Result | Control |
+|---|---|---|
+| free reach per direction, navigator → LoopedWSP through the one linear map | **r = 0.79** (R² 0.63) | 0.05 with the train pairs shuffled |
+| wave arrival pass at 0.5 / 1.0 / 1.5 m | r = 0.72 / 0.72 / 0.69 | |
+| the same map fitted on only 3 / 10 / 100 train decisions | r = 0.62 / 0.66 / 0.72 | mean of 5 draws |
+| neighbours shared by the two spaces (mutual 10-nearest-neighbour) | 0.114 | 0.006 with pairs shuffled |
+| one rotation of 16 axes, then find a decision's own wave among 1,668 | top-1 3.1 %, top-5 8.9 % | chance 0.06 %, 0.3 % |
+
+What this says, and what it does not. The free-space geometry that LoopedWSP computes by construction is
+linearly present in the navigator's learned states, in unseen houses, and three paired decisions already
+recover most of it. The two spaces are far from identical: a pure rotation finds the exact matching decision
+only 3 % of the time, though that is 50 times chance. And presence is not use: the navigator's states carry
+this geometry, yet 6 % of its directly executed steps collide (the before/after table above), which is why the
+policy, not the navigator, decides each step ([rosetta_wsp.py](scripts/rosetta_wsp.py)).
+
 ## What the numbers say
 
 On every 4th val_unseen episode (460 episodes, judging only) the submitted weights succeed in 54.6 %.
 Safety is rarely what fails: 2.2 % reached the goal area but bumped on the way. Most lost episodes are route
 following, usually a wrong turn early on.
-
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/outcomes-dark.png">
-  <img src="docs/figures/outcomes-light.png" alt="Outcomes of 460 val_unseen episodes: 54.6 percent success, 27.2 percent stopped more than 5 m away, 13.7 percent 3 to 5 m away, 2.2 percent bumped, 2.4 percent at the action limit" width="80%">
-</picture>
-</p>
 
 | Outcome (460 val_unseen episodes, submitted weights) | Episodes | Share |
 |---|---|---|
@@ -528,7 +566,8 @@ weights/rewriter/           submitted LoRA adapter (sha256 3fe9b6b3…)
 weights/rewrites_test.json  rewritten test instructions used by the submission (sha256 9c6e30e9…)
 repro/                      the commands above, environment files, logs of our checks
 docs/figures/               the figures of this README and the scripts that draw them
-docs/figures/gif/           the animations (docs/figures/render_gif.py: episode, before/after pair, policy loops)
+docs/figures/gif/           the animations (docs/figures/render_gif.py: episode, scan, before/after, loops, depth, rosetta)
+scripts/rosetta_wsp.py      LoopedWSP checks on real calls and the one-linear-map alignment with the navigator
 tests/                      unit tests of lwsp/
 cma/, examples/, assets/    from the official challenge toolkit
 ```

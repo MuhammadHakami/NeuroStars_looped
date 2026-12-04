@@ -171,6 +171,7 @@ class PanoAgent:
         self.active_scan = active_scan
         self.direct = False                     # ablation: execute the navigator's plan without the map
         self.route_trace = None                 # diagnostic: a list collects (step, tokens) of ROUTE calls
+        self.map_trace = None                   # diagnostic: (step, facing, careful blocked map) at decisions
         self.script = SCANS[rings]
         self.unseen_limit = unseen_limit
         self.rewrites = rewrites                # {given text: text shown to the navigator}
@@ -314,6 +315,8 @@ class PanoAgent:
         turn cost no action: the same panorama is recentred on the new facing direction."""
         image, _ = self._panorama(position, heading, rgb, self.facing)
         self.plan, self.stop_after = [], False
+        if self.map_trace is not None:
+            self.map_trace.append((self.steps, float(self.facing), self._maps(position)[0].copy()))
         for _ in range(SPIN_LIMIT):
             chosen = ([self.panoramas[k][1] for k in
                        history_indices([s for s, _ in self.panoramas], self.nav_steps)]
