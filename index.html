@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Looped Weight-Space Programming with 360° Spherical Memory and Clocks for Human-Aware Navigation</title>
+<meta name="claude:search" content="Interactive paper page for Looped Weight-Space Programming with 360° spherical memory and clocks: team NeuroStars, second place out of 99 participants in the HA-VLN 2.0 track of the RoboWorld Challenge 2026. Opens on a real walk through a house beside the navigator's own geometry, which the visitor can turn while the robot moves. Visitors run the agent's real 32-pass network, put people in its way, and drive a rat's recorded replay and the network's wave through the same maze with one slider.">
+<meta name="description" content="One camera, a remembered room and a few clocks, to find a way among people with far fewer collisions. Second place out of 99 participants, HA-VLN 2.0 track, RoboWorld Challenge 2026.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%229%22%20fill%3D%22%23ffb52e%22/%3E%3Cpath%20d%3D%22M33%2034V17.5L20%206%207%2017.5V34H22C32%2034%2031%2019%2020%2019C10.5%2019%2011%2030%2019.5%2029.5%22%20fill%3D%22none%22%20stroke%3D%22%2316211e%22%20stroke-width%3D%223.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="back" aria-hidden="true"></canvas>
+<nav aria-label="Sections"><a class="brand" href="#top"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="#16211e" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M33 34V17.5L20 6 7 17.5V34H22C32 34 31 19 20 19C10.5 19 11 30 19.5 29.5"/><path class="lit" d="M33 34V17.5L20 6 7 17.5V34H22C32 34 31 19 20 19C10.5 19 11 30 19.5 29.5" stroke="#ffb52e" pathLength="100"/></svg>NeuroStars</a><div><a href="#beat1">Biology</a><a href="#told">Told</a><a href="#walk">The walk</a><a href="#play">Three ways</a><a href="#rat">The rat</a><a href="#hall">Hallway</a><a href="#mem">Clocks</a><a href="#mind">Minds</a><a href="#model">Model</a><a href="#result">Evidence</a><a href="#cite">Cite</a><a href="#won">Certificate</a></div></nav>
+<header id="top">
+  <div class="head">
+    <h1>Looped Weight-Space Programming with 360° Spherical Memory and Clocks for Human-Aware Navigation</h1>
+    <p class="by"><span>Muhammad Hakami, Elm</span><span>RoboWorld 2026, HA-VLN 2.0, <b>2nd place out of 99 participants</b></span><a href="https://github.com/MuhammadHakami/NeuroStars_looped">Code and weights</a><span>Report soon</span></p>
+  </div>
+  <div class="stage" id="open">
+    <div class="film"><video id="opencam" muted loop playsinline preload="auto" width="600" height="600" poster="media/open_camera.jpg" src="media/open_camera.mp4" aria-label="The robot's camera as it walks through a house it has never seen, past people, to a living room"></video></div>
+    <div class="plan"><video id="openmap" muted loop playsinline preload="auto" width="480" height="480" poster="media/open_map.jpg" src="media/open_map.mp4" aria-label="The map the robot draws as it walks, from above"></video><span>the map it draws</span></div>
+    <canvas id="openspace" tabindex="0" role="img" aria-label="The navigator's decisions as dots on a plane, in three areas: go forward, turn left, turn right. The robot's walk climbs through them as a line, in step with the camera. Drag to turn it"></canvas>
+    <p class="gauge" aria-hidden="true"><b id="openstate">turn right</b></p>
+    <p class="hint" id="openhint">Each dot is one decision. The line is this walk. Drag to turn it.</p>
+    <div class="dash"><button type="button" class="play" id="openplay" aria-pressed="true" aria-label="Pause"></button>
+      <div class="strip"><canvas id="opendash" role="img" aria-label="What the navigator decided at each action, and the distance to the goal: 9.8 metres down to 0.6"></canvas><input id="openslide" type="range" min="19" max="239" step="any" value="19" aria-label="Action of the walk"></div>
+      <p class="two2"><span>Action <b id="openact">19 of 239</b></span><span>To the goal <b id="openleft">9.8 m</b></span></p></div>
+  </div>
+  <div class="under">
+    <p class="lead" id="opentold" aria-live="off">It has looked all around the room. Now it sets off.</p>
+    <div class="picks" role="group" aria-label="Choose a geometry"><button type="button" data-view="0" aria-pressed="true">What it decides</button><button type="button" data-view="1" aria-pressed="false">Where it can walk</button></div>
+  </div>
+</header>
+
+<main>
+<div class="mile" aria-label="Results at a glance">
+  <div><b data-s="score">48.51</b><span>CodaBench test score</span></div>
+  <div><b>6.2 → 0.9%</b><span>of forward steps collide, the plan alone against our policy</span></div>
+  <div><b>104 of 175</b><span>rat replays point to the arm it takes next</span></div>
+  <div><b>3,950</b><span>numbers in the network that steps, every one written by formula</span></div>
+</div>
+
+<div class="beat" id="beat1"><svg class="sign" viewBox="0 0 100 100" aria-hidden="true"><path d="M92 97V45L50 7 8 45V97H60" fill="#ffb52e" stroke="#16211e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><text x="50" y="80" text-anchor="middle" font-size="46" font-weight="700" fill="#16211e">1</text></svg><div><h2>Rats, people and a fly-and-rat circuit find the goal. The standard AI gets lost.</h2><p>A rat keeps a map in its head. A fly keeps what it learned in a few cells. A network trained by reward alone has neither.</p></div></div>
+
+<section id="maze">
+  <div class="top"><h3>Same mazes, same start, same goal</h3><p>People and rats solved these mazes. Then we put two artificial agents in them: one learned by reward, the usual way. The other gets the same start, plus a fly’s memory cells and a rat’s map of places.</p></div>
+  <div class="boards" id="boards"><figure class="hum"><figcaption><b>People</b><strong>97%</strong></figcaption><i><u style="width:97%"></u></i><canvas role="img" aria-label="People in this maze"></canvas><output></output></figure><figure class="rat"><figcaption><b>Rats</b><strong>85%</strong></figcaption><i><u style="width:85%"></u></i><canvas role="img" aria-label="Rats in this maze"></canvas><output></output></figure><figure class="wave"><figcaption><b>Fly and rat circuit</b><strong>88%</strong></figcaption><i><u style="width:88%"></u></i><canvas role="img" aria-label="Fly and rat circuit in this maze"></canvas><output></output></figure><figure class="ai"><figcaption><b>AI trained by reward</b><strong>48%</strong></figcaption><i><u style="width:48%"></u></i><canvas role="img" aria-label="AI trained by reward in this maze"></canvas><output></output></figure></div>
+  <div class="bar three"><button type="button" id="mazeplay">pause</button><input id="mazeslide" type="range" min="0" max="45" step="any" value="0" aria-label="Moves in the maze, 0 to 45"><button type="button" id="mazenext">Another maze</button></div>
+  <p class="cap">Big numbers: share that reach the goal over all 20 mazes, 45 moves at most. Shading: how often each place was walked. The line is one walk. The animals could practise in each maze, the agents had never seen any. The agents are small networks from <a href="https://muhammadhakami.github.io/human_rat_choices/">our earlier project</a>, 3,000 walks each, run again for this page. The circuit is its insect memory circuit with a hippocampus-like goal map.</p>
+  <div class="facts"><div><b>89 against 28%</b><span>reach a goal that has moved, in rooms never seen: circuit against AI</span></div><div><b>100 against 21%</b><span>still find the old goal there</span></div><div><b>53%</b><span>AI that copies people’s moves, in these mazes. Copying the walk isn’t enough, it needs the map.</span></div></div>
+</section>
+
+<div class="beat" id="beat2"><svg class="sign" viewBox="0 0 100 100" aria-hidden="true"><path d="M92 97V45L50 7 8 45V97H60" fill="#ffb52e" stroke="#16211e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><text x="50" y="80" text-anchor="middle" font-size="46" font-weight="700" fill="#16211e">2</text></svg><div><h2>So we gave a big navigator what the animals have</h2><p>The big models read the instruction and see the rooms. The rat’s job, a way worked out before the first step, went into a small network that we wrote by hand.</p></div></div>
+
+<section id="told">
+  <p class="label">what it is told, what it sees</p>
+  <p class="long"><s>Starting in the lounge, you will notice someone resting on the couch, taking a nap. Carefully navigate</s> around the sofa<s>, ensuring not to disturb the person sleeping. As you continue, you will pass by a group of friends who are focused on watching a sports game … Conclude your path by</s> stopping at the island table<s>, ensuring you are positioned without obstructing the ongoing activities.</s></p>
+  <div class="top"><h2>117 words come in. Ten are a route.</h2><p>Rewriting the instruction is the only thing in the agent that we trained. Then it turns 18 times on the spot and keeps every frame as coloured points in space. From then on it can see the whole room from anywhere in it.</p></div>
+  <figure class="frame"><video data-hold muted playsinline preload="none" width="1780" height="460" poster="media/look.jpg" src="media/look.mp4" aria-label="Eighteen frames of one forward camera build up a full panorama of a lounge with people sitting and standing"></video></figure>
+</section>
+
+<section id="walk">
+  <p class="label">one walk</p>
+  <h2>From the sofa to the island table</h2>
+  <div class="run" data-run="walk" data-fps="8" data-show="42">
+    <figure class="cam"><video muted loop playsinline preload="none" width="600" height="600" poster="media/walk_camera.jpg" src="media/walk_camera.mp4" aria-label="The agent's camera on its way through the lounge"></video></figure>
+    <figure class="map"><video muted loop playsinline preload="none" width="600" height="600" poster="media/walk_map.jpg" src="media/walk_map.mp4" aria-label="The map it draws for itself, seen from above, with its path growing"></video></figure>
+    <div class="tell"><p class="big" data-out="say" aria-live="off">People on the sofa, so it goes around. For a while that takes it further from the goal.</p>
+      <div class="jump" role="group" aria-label="Jump to a moment"><button data-to="13">Unseen floor</button><button data-to="36">People on the sofa</button><button data-to="49">A refused step</button><button data-to="70">Someone in the way</button><button data-to="78">The goal</button></div></div>
+    <div class="graph"><canvas data-draw="trace" width="1300" height="190" role="img" aria-label="Distance to the goal over 162 actions: 7.5 metres down to half a metre, with a detour that first leads away from it"></canvas></div>
+  </div>
+  <p class="cap">Left, its camera. Right, the map it draws from the same memory; star and circle are for you, it never sees them. <span class="k plan">On plan</span> <span class="k route">Detour</span> <span class="k nudge">Nudge</span> <span class="k scan">Turning</span></p>
+</section>
+
+<section id="play">
+  <p class="label">one floor, three ways</p>
+  <div class="top"><h2>A rat’s map, a fly’s senses and our wave, on the same floor</h2><p>A real floor from its walk, and one goal. Choose who finds the way, all three run in your browser. <b>Click the floor to put a person in their way.</b></p></div>
+  <div class="minds3" role="group" aria-label="Who finds the way"><button type="button" class="wave" data-way="0" aria-pressed="true"><b>Our wave</b><span>sees the floor, spreads from the goal</span></button><button type="button" class="rat" data-way="1" aria-pressed="false"><b>The rat’s map</b><span>knows the goal, learns walls by bumping</span></button><button type="button" class="fly" data-way="2" aria-pressed="false"><b>The fly’s senses</b><span>follows a smell, feels walls close by</span></button></div>
+  <div class="live">
+    <div class="platbody"><canvas id="net" width="660" height="660" role="img" aria-label="The agent's floor map. A wave of light spreads from the next goal until it reaches the agent"></canvas>
+      <div class="side"><p class="read" id="readline">pass <b id="passno">0</b> of 32, next step: <b id="action">…</b></p><p class="big" id="say"></p><div class="ours"><h3>What it wants to do</h3><div id="logits"></div></div><div class="flypic" aria-hidden="true"><img src="media/fly_brain.webp" alt=""><img src="media/fly_body.webp" alt=""></div><h3>Its home</h3><div class="opts" id="calls"></div><div class="ours"><h3>Silence attention heads</h3><div class="opts" id="lesion"></div></div></div></div>
+    <div class="foot"><button type="button" class="play" id="playb" aria-pressed="true" aria-label="Pause"></button><input id="pass" type="range" min="0" max="32" value="0" aria-label="First the wave, pass by pass, then the walk"><p class="help">Click a person to let them go, or <button class="text" type="button" id="clear">clear them all</button></p></div>
+  </div>
+  <div class="facts"><div class="wave"><b>0 bumps</b><span>our wave, by the shortest way it can take, on 197 of 200 trips</span></div><div class="rat"><b>8 bumps</b><span>a trip on average for the rat’s map, and a way 1.5 times as long. It arrives on all 200.</span></div><div class="fly"><b>0 bumps</b><span>the fly’s senses, a way 1.6 times as long on average, on 198 of 200 trips</span></div></div>
+  <p class="cap">200 trips on these five floors, without people. The rat’s map is the goal map of the circuit above, its code unchanged except for a larger grid. The fly is a short rule that we wrote after our scanned fly: a smell that ignores walls, five feelers and a memory of places already visited. Its memory cells need the maze’s own camera and can’t run on this floor. The pictures show a fly’s 139,245 neurons and its body, from real scans. The house robot uses only the wave.</p>
+</section>
+
+<section id="rat">
+  <p class="label">looking ahead</p>
+  <div class="top"><h2>A rat runs the way in its head first. So does our network.</h2><p>Left, a real rat at a fork: its brain cells run through a way while it stands still. Right, our network, dropped into the rat’s own maze and running live. <b>One slider moves both.</b></p></div>
+  <div class="pair">
+    <figure class="sub rat"><figcaption><b>Rat</b><span id="ratwhen"></span></figcaption><canvas id="ratmaze" role="img" aria-label="A track with three arms. The rat's replay sweeps along one of them, then the rat runs"></canvas><p class="say" id="ratsay"></p></figure>
+    <figure class="sub wave"><figcaption><b>Our network, same maze</b><span id="ourwhen"></span></figcaption><canvas id="ourmaze" role="img" aria-label="The same track on the network's own grid. A wave spreads from the end of the arm until it reaches the agent"></canvas><p class="say" id="oursay"></p></figure>
+    <figure class="sub rat"><figcaption><b>Where its cells are, moment by moment</b></figcaption><canvas id="ratrow" role="img" aria-label="Replayed place against time"></canvas></figure>
+    <figure class="sub wave"><figcaption><b>Where the wave is, pass by pass</b></figcaption><canvas id="ourrow" role="img" aria-label="Places reached against passes of the network"></canvas></figure>
+    <figure class="sub rat"><figcaption><b>The maze, as its cells hold it</b></figcaption><canvas id="ratgeo" role="img" aria-label="17 places drawn by how alike seven rats' brain cells fire there: the track comes back"></canvas></figure>
+    <figure class="sub wave"><figcaption><b>The maze, as our wave holds it</b></figcaption><canvas id="ourgeo" role="img" aria-label="The same 17 places drawn by how many passes the wave needs between them: three arms spread apart"></canvas></figure>
+  </div>
+  <div class="bar"><button type="button" id="duetplay">pause</button><input id="duetslide" type="range" min="0" max="1" step="any" value="0.4" aria-label="First in the head, then on foot, for both"></div>
+  <div class="tally"><button type="button" id="evnext">Another replay</button><canvas id="tally" role="img" aria-label="175 recorded replays; 104 pointed to the arm the rat took next"></canvas></div>
+  <p class="cap">All 175 clear replays of eight rats at this fork; filled, the replay pointed to the arm it took next. That is 104, or 59%, where shuffling gives 50% (p = 0.01). Press one to see it. The first is a clear example with its decoded cells, for the others we kept the fitted path. The rats’ map is their cells’ likeness from place to place (0.85, where 1 is the exact track). Ours counts passes. We did not score one against the other.</p>
+  <div class="cmp">
+    <button type="button" aria-pressed="true">What it does</button><button type="button" aria-pressed="false">Which part does it</button><button type="button" aria-pressed="false">How long it takes</button><button type="button" aria-pressed="false">Where the likeness ends</button>
+    <p class="rat" id="cmprat"></p><p class="wave" id="cmpour"></p>
+  </div>
+</section>
+
+<div class="beat" id="beat3"><svg class="sign" viewBox="0 0 100 100" aria-hidden="true"><path d="M92 97V45L50 7 8 45V97H60" fill="#ffb52e" stroke="#16211e" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><text x="50" y="80" text-anchor="middle" font-size="46" font-weight="700" fill="#16211e">3</text></svg><div><h2>Now the robot finds its way around people. That took it to 2nd place out of 99 participants.</h2><p>Same navigator, same homes. What we added are the map, the wave and the clocks.</p></div></div>
+
+<section id="hall">
+  <p class="label">someone in the way</p>
+  <div class="top"><h2>Someone blocks the hallway, and it loses patience in steps</h2><p>Blocked once, it looks for a detour. Blocked again, it nudges. Still blocked, it squeezes through. Any progress calms it down.</p></div>
+  <div class="opts pick" role="group" aria-label="Choose a home"><button type="button" data-home="hall" aria-pressed="true">Narrow hallway</button><button type="button" data-home="lounge" aria-pressed="false">Large house</button></div>
+  <div class="race" id="race" data-fps="6" data-show="28">
+    <div class="lane bad"><p class="tag"><b>The plan alone</b><span data-out="bumps0">2 collisions</span></p><div class="two"><video muted loop playsinline preload="none" width="600" height="600" poster="media/hall_direct_map.jpg" src="media/hall_direct_map.mp4" aria-label="Map: the plan alone walks into the person"></video><video muted loop playsinline preload="none" width="300" height="300" poster="media/hall_direct_camera.jpg" src="media/hall_direct_camera.mp4" aria-label="Camera of the run without our policy"></video></div></div>
+    <div class="lane good"><p class="tag"><b>With our policy</b><span data-out="bumps1">0 collisions</span></p><div class="two"><video muted loop playsinline preload="none" width="600" height="600" poster="media/hall_policy_map.jpg" src="media/hall_policy_map.mp4" aria-label="Map: with the policy the agent goes around the person"></video><video muted loop playsinline preload="none" width="300" height="300" poster="media/hall_policy_camera.jpg" src="media/hall_policy_camera.mp4" aria-label="Camera of the run with our policy"></video></div></div>
+    <div class="graph"><canvas data-draw="ladder" width="1300" height="240" role="img" aria-label="The policy's rung at every action: planned, detour, nudge and squeeze as the way stays blocked, then back to the plan"></canvas></div>
+  </div>
+  <div class="facts"><div><b>6.2 → 0.9%</b><span>of forward steps collide</span></div><div><b>34.3 → 46.2</b><span>score on the same 115 episodes</span></div><div><b>82%</b><span>of 920 runs needed a detour</span></div></div>
+  <p class="cap">We wrote the five steps of impatience and their clocks. We wrote no rule for people, and it has no detector for them. When someone moves on, the floor they leave turns free by itself.</p>
+</section>
+
+<section id="mem">
+  <p class="label">clocks</p>
+  <h2>Three memories, each with its own lifetime</h2>
+  <div class="clocks" id="clocks"></div>
+  <p class="tie rat"><b>From the rat’s map:</b> one bump closes a way. Our robot keeps every refused step for the whole walk, so it doesn’t try the same wall twice.</p>
+</section>
+
+<section id="mind">
+  <p class="label">inside three minds</p>
+  <div class="top"><h2>A brain, a navigator and a wave all hold where one can walk</h2>
+  <p>We wrote a wave that knows where the floor is free. The navigator, trained by others only to follow instructions, was never told. One linear map between the two, fitted in other houses, and their pictures of the room agree.</p></div>
+  <div class="minds" data-fps="6">
+    <figure class="p"><video muted loop playsinline preload="none" width="820" height="516" poster="media/people_room.jpg" src="media/people_room.mp4" aria-label="Photo of a shop with the paths people say they would walk"></video><figcaption><b>People.</b> Where they would walk through a room. A visual area of the brain, the OPA, follows these paths, even when nobody asks about walking: r = 0.18, against 0.05 in early vision.</figcaption></figure>
+    <figure class="a"><video muted loop playsinline preload="none" width="600" height="600" poster="media/mind_camera.jpg" src="media/mind_camera.mp4" aria-label="Camera of episode 1649"></video><figcaption><b>Our agent’s camera,</b> in a house it has never seen.</figcaption></figure>
+    <figure class="b"><video muted loop playsinline preload="none" width="596" height="592" poster="media/mind_floor.jpg" src="media/mind_floor.mp4" aria-label="Free floor around the agent: the shape computed by our wave and the outline read from the navigator largely overlap"></video><figcaption><b class="o">Our wave</b> and <b class="u">the navigator</b> on the free floor around it. <span class="fact">r = 0.80</span> Shuffled pairs: 0.03.</figcaption></figure>
+    <figure class="c"><video muted loop playsinline preload="none" width="1008" height="476" poster="media/mind_cloud.jpg" src="media/mind_cloud.mp4" aria-label="9,000 hidden states of the navigator, darker where the floor is free further out; rings are the current view"></video><figcaption>9,000 of the navigator’s hidden states, darker where more floor is free. Rings: the 30 directions it sees right now.</figcaption></figure>
+    <figure class="d"><video muted loop playsinline preload="none" width="906" height="90" poster="media/mind_wave.jpg" src="media/mind_wave.mp4" aria-label="Free floor per direction over 24 decisions, computed by our wave"></video><video muted loop playsinline preload="none" width="906" height="88" poster="media/mind_read.jpg" src="media/mind_read.mp4" aria-label="The same field read out of the navigator"></video><figcaption>Free floor in every direction, over the walk. Top: computed by our wave. Bottom: read out of the navigator.</figcaption></figure>
+  </div>
+  <p class="cap">Two networks that were never shown each other hold the same map of space. That is the idea of a Platonic representation. The brain value is from a noisy scan, so don’t compare it with ours.</p>
+</section>
+
+<section id="model">
+  <p class="label">inside the model</p>
+  <div class="top"><h2>The whole agent, every block of it</h2><p>The light follows one decision from the instruction to the next action. Press any block to look inside.</p></div>
+  <p class="legend"><i class="k-given"></i>frozen, made by others<i class="k-learned"></i>trained by us<i class="k-written"></i>written by us as formulas</p>
+  <div class="arch" id="arch">
+    <div class="mode"><div role="group" aria-label="Which system"><button type="button" aria-pressed="true">With our addition</button><button type="button" aria-pressed="false">The navigator alone</button></div><p class="gain"></p></div>
+    <div class="map"></div>
+    <div class="inside">
+      <div class="screen"><canvas role="img" aria-label="Inside the pressed block"></canvas><div class="opts" hidden></div></div>
+      <div class="told"><p class="kind"></p><h3></h3><p class="io"></p><p class="tells"></p><p class="src"></p><div class="run2"><button type="button" class="go">Pause</button><button type="button" class="fwd">Next block</button></div></div>
+    </div>
+  </div>
+  <noscript><img src="media/architecture.webp" alt="Every layer of the system"></noscript>
+  <p class="links"><a class="pill" href="media/architecture.webp">The drawing from the paper</a><a class="pill" href="media/block.webp">The looped block, channel by channel</a></p>
+</section>
+
+<section id="result">
+  <p class="label">evidence</p>
+  <h2>From 32.9 to 2nd place out of 99 participants</h2>
+  <div class="way" id="way"></div>
+  <p class="cap">The first four are our own validation runs, the last is the organizers’ test of 3,408 episodes (<span data-s="label">official test score on CodaBench, submission 1072524</span>). The second and third share the same 115 episodes; the others use different sets. The step from 34.3 to 46.2 is our written policy alone: the wave, the memory of refused steps and the clocks.</p>
+  <div class="facts"><div><b data-s="sr">52.8%</b><span>success on the test</span></div><div><b data-s="ne">4.23 m</b><span>left to the goal on average</span></div><div><b data-s="cr">11.5%</b><span>of episodes with a collision</span></div></div>
+  <h3>What still fails</h3>
+  <p>Bumping is no longer the main problem: only 2.2% of validation runs reach the goal and fail for it. Wrong routes are, often from the very first turn. That turn is right in 84% of homes the navigator was trained in and in 76% of new ones.</p>
+</section>
+
+<section id="cite">
+  <p class="label">run it, cite it</p>
+  <pre><code>git clone https://github.com/MuhammadHakami/NeuroStars_looped
+cd NeuroStars_looped
+repro/build_policy.sh     # write the weights
+repro/collect_data.sh     # public models, training data
+repro/train.sh "$W/repro/trained"
+repro/infer_test.sh       # 3,408 test episodes</code></pre>
+  <pre><code id="bib">@techreport{hakami2026neurostars,
+  title       = {Looped Weight-Space Programming with 360{\textdegree} Spherical Memory and Clocks for Human-Aware Navigation},
+  author      = {Hakami, Muhammad},
+  institution = {Elm},
+  year        = {2026},
+  note        = {RoboWorld Challenge 2026, Track 2: HA-VLN 2.0, team NeuroStars},
+  url         = {https://github.com/MuhammadHakami/NeuroStars_looped}
+}</code></pre>
+  <button id="copy" type="button">Copy</button>
+</section>
+
+<section id="won">
+  <p class="label">the certificate</p>
+  <div class="won">
+    <a href="media/certificate.webp"><img loading="lazy" src="media/certificate.webp" width="1930" height="1365" alt="RoboWorld Challenge 2026, certificate of recognition: second place, Track 2, HA-VLN 2.0, awarded to NeuroStars, Muhammad Hakami"></a>
+    <div><h2>2nd place out of 99 participants, team NeuroStars</h2><p class="score"><b data-s="score">48.51</b><span>on CodaBench, Track 2, HA-VLN 2.0</span></p></div>
+  </div>
+</section>
+</main>
+<footer>
+  <p>Built on <a href="https://huggingface.co/wangzhen-w/PanoVLN">PanoVLN</a>, <a href="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct">Qwen2.5-3B-Instruct</a>, <a href="https://github.com/mbzuai-oryx/LoopedWSP">LoopedWSP</a>, <a href="https://arxiv.org/abs/2503.14229">HA-VLN 2.0</a> and Habitat. Thanks to the <a href="https://roboworld2026.github.io/track2.html">RoboWorld 2026 organizers</a>.</p>
+  <p>All clips are real validation runs of the submitted agent in Matterport3D homes, used under the <a href="https://matterport.com/legal/matterport-end-user-license-agreement-academic-use-model-data">Matterport academic agreement</a>. No scene files are published here. Rat: <a href="https://dandiarchive.org/dandiset/000978">Shin and Jadhav, DANDI 000978</a>, CC BY. Mazes: <a href="https://doi.org/10.5281/zenodo.6734981">de Cothi et al. 2022</a>, shown as shares per place, with one walk of a person and one of a rat. Fly brain: neuron positions of <a href="https://doi.org/10.1038/s41586-024-07686-5">FlyWire, Schlegel et al. 2024</a>. Fly body: <a href="https://doi.org/10.1038/s41592-024-02497-y">NeuroMechFly</a>. People in rooms: <a href="https://doi.org/10.1371/journal.pcbi.1006111">Bonner and Epstein 2018</a>, CC BY, path colour changed. Typeface: Jost, OFL.</p>
+  <p>The same idea on the road: <a href="https://muhammadhakami.github.io/NeuroStar_safedrive_NeuroAI/">A Biologically Inspired Temporal System-1 Decision Head for a Frozen Driving VLA</a>.</p>
+</footer>
+<script src="scores.js"></script>
+<script src="minds.js"></script>
+<script src="page.js"></script>
+<script src="arch.js"></script>
+<script src="mazes.js"></script>
+<script src="opening.js"></script>
+</body>
+</html>
